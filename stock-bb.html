@@ -91,6 +91,36 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sheet h3{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:var(--accent);display:flex;justify-content:space-between}
 .sheet h3 button{background:none;border:0;color:var(--fg3);font-size:18px;cursor:pointer;line-height:1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* 이평선 */
+.mseg{display:grid;grid-template-columns:1fr 1fr;margin-left:auto;border:1px solid var(--border)}
+.mseg button{background:none;border:0;color:var(--fg3);font-family:'IBM Plex Mono',monospace;font-size:10px;padding:3px 10px;cursor:pointer}
+.mseg button.on{color:var(--accent);background:var(--bg3)}
+.mtw{overflow-x:auto}
+.mt{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.mt th{font-size:9px;color:var(--fg3);font-weight:500;padding:7px 2px;background:var(--bg3);border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap}
+.mt th.on{color:var(--accent)}
+.mt td{padding:0;border-bottom:2px solid var(--bg2);text-align:center;height:34px}
+.mt td.nm{text-align:left;padding:0 6px;font-family:'IBM Plex Sans KR',sans-serif;font-size:11px;white-space:nowrap;max-width:88px;overflow:hidden;text-overflow:ellipsis;background:var(--bg2);cursor:pointer}
+.mt td.c{color:#fff;font-weight:600;border-left:2px solid var(--bg2)}
+.mt td.na{color:var(--fg3);background:var(--bg)}
+.st{font-size:9px;padding:1px 4px;border:1px solid var(--border);font-family:'IBM Plex Sans KR',sans-serif;white-space:nowrap}
+.st.up{color:#30cc5a;border-color:rgba(48,204,90,.45)} .st.dn{color:#f63538;border-color:rgba(246,53,56,.45)} .st.mix{color:var(--fg3)}
+.lgd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--fg3)}
+.grad{flex:1;height:6px;background:linear-gradient(90deg,#f63538,#8b444e,#2a2f3a,#35764e,#30cc5a)}
+.mnote{font-size:11px;color:var(--fg3);padding:0 12px 10px;line-height:1.6}
+.ky{display:flex;gap:10px;flex-wrap:wrap;padding:8px 12px 0;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg2)}
+.ky i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.ax{display:flex;justify-content:space-between;padding:6px 12px 2px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--fg3)}
+.dr{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px;cursor:pointer}
+.dn2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.dn2 em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk{position:relative;height:14px;background:linear-gradient(90deg,rgba(48,204,90,.14),rgba(48,204,90,.03) 50%,rgba(246,53,56,.03) 50%,rgba(246,53,56,.14))}
+.trk b{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
+.trk i{position:absolute;top:3px;width:8px;height:8px;border-radius:50%;transform:translateX(-4px);border:1px solid var(--bg)}
+.sig{display:flex;flex-direction:column}
+.sig div{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px;line-height:1.4}
+.sig div:last-child{border-bottom:0}
+.sig .k{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:1px 5px;border:1px solid;flex:none}
 .t,.hrow{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hrow .badge,.hrow .mk{flex:none;white-space:nowrap}
 .hrow .badge{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--accent);border:1px solid rgba(255,107,0,.45);padding:0 4px;font-weight:400}
@@ -150,6 +180,15 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
       <div class="card">
         <div class="hd"><span class="tag">MAP</span><b>보유 비중 · 오늘 등락</b><span class="r">크기 = 비중</span></div>
         <div class="heat" id="heat"></div>
+      </div>
+
+      <div class="card" id="maCard">
+        <div class="hd"><span class="tag">MA</span><b>이평선 이격도</b><div class="mseg" id="maSeg"><button data-v="table">표</button><button data-v="bar">막대</button></div></div>
+        <div id="maBody"></div>
+      </div>
+      <div class="card" id="sigCard" hidden>
+        <div class="hd"><span class="tag">SIGNAL</span><b>이평선 신호</b><span class="r">최근 5거래일</span></div>
+        <div class="sig" id="sigList"></div>
       </div>
 
       <div id="alerts" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -273,6 +312,7 @@ function render() {
   }).join('') : '<div class="empty">' + (d.ts ? '나무 계좌에 보유 종목이 없어요' : '새로고침하면 나무 계좌에서 보유 종목을 불러와요') + '</div>';
 
   renderWatch(d);
+  renderMA(d, rows);
 }
 
 /* 트리맵: 비중이 큰 순서로 두 덩어리씩 나누기 */
@@ -412,6 +452,99 @@ $('wDel').onclick = function () {
   if (!wDelArmed) { wDelArmed = true; this.textContent = '한 번 더 눌러 삭제'; return; }
   watch.splice(wIdx, 1); lsSet(K_WATCH, watch); closeWatch(); render();
 };
+
+/* ── 이평선 ── */
+var MAS = [5, 20, 60, 120, 200], MCOL = ['#ffd166', '#4cc9f0', '#b388ff', '#ff8fab', '#e8eaf0'];
+var maView = lsGet('stock-ma-view', { mode: 'table', key: 20, dir: 1 });
+function maColor(p) {
+  var UP = ['#2a2f3a', '#35764e', '#2f9e4f', '#30cc5a'], DN = ['#2a2f3a', '#8b444e', '#bf4045', '#f63538'];
+  var x = Math.min(Math.abs(p), 30) / 10, pal = p >= 0 ? UP : DN, i = Math.min(Math.floor(x), 2), t = x - i;
+  var a = parseInt(pal[i].slice(1), 16), b = parseInt(pal[i + 1].slice(1), 16);
+  return 'rgb(' + [16, 8, 0].map(function (s) { return Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t); }).join(',') + ')';
+}
+function maAt(series, i, n) { if (i - n + 1 < 0) return null; var s = 0; for (var k = i - n + 1; k <= i; k++) s += series[k]; return s / n; }
+function maInfo(price, h) {
+  var series = h.c.concat([price]), last = series.length - 1;
+  var dev = MAS.map(function (n) { var m = maAt(series, last, n); return m ? (price / m - 1) * 100 : null; });
+  var ok = dev.filter(function (x) { return x != null; });
+  var st = ['혼조', 'mix'];
+  if (ok.length === MAS.length) {
+    var ma = dev.map(function (x) { return 1 / (1 + x / 100); });
+    if (ma.every(function (v, i) { return i === 0 || ma[i - 1] > v; })) st = ['정배열', 'up'];
+    else if (ma.every(function (v, i) { return i === 0 || ma[i - 1] < v; })) st = ['역배열', 'dn'];
+  } else st = ['–', 'mix'];
+  var sig = [];
+  for (var i = Math.max(last - 4, 61); i <= last; i++) {
+    var a0 = maAt(series, i - 1, 20) - maAt(series, i - 1, 60), a1 = maAt(series, i, 20) - maAt(series, i, 60);
+    if (a0 <= 0 && a1 > 0) sig.push({ k: 'g', day: i === last ? '오늘' : h.d[i].slice(4, 6) + '.' + h.d[i].slice(6) });
+    if (a0 >= 0 && a1 < 0) sig.push({ k: 'd', day: i === last ? '오늘' : h.d[i].slice(4, 6) + '.' + h.d[i].slice(6) });
+  }
+  return { dev: dev, st: st, sig: sig, days: h.c.length };
+}
+function renderMA(d, rows) {
+  var hist = d.hist || {}, list = [];
+  rows.forEach(function (r) { if (hist[r.code]) list.push({ code: r.code, name: r.name, hold: true, info: maInfo(r.price, hist[r.code]) }); });
+  watch.forEach(function (w) {
+    var q = (d.quotes || {})[w.code];
+    if (q && hist[w.code] && !list.some(function (x) { return x.code === w.code; })) list.push({ code: w.code, name: clean(q.name) || w.code, hold: false, info: maInfo(q.price, hist[w.code]) });
+  });
+  document.querySelectorAll('#maSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === maView.mode); });
+  var body = $('maBody');
+  if (!list.length) {
+    body.innerHTML = '<div class="empty">' + (d.ts && !d.hist ? '이평선을 보려면 중간 다리(Apps Script)를 새 버전으로 다시 배포해야 해요' : '새로고침하면 일별 시세로 이평선을 계산해요') + '</div>';
+    $('sigCard').hidden = true; return;
+  }
+  var ki = MAS.indexOf(maView.key);
+  list.sort(function (a, b) {
+    var x = a.info.dev[ki], y = b.info.dev[ki];
+    if (x == null) return 1; if (y == null) return -1;
+    return (x - y) * maView.dir;
+  });
+  function nm(x) { return esc(x.name) + (x.hold ? '' : ' <span class="mk">관심</span>'); }
+  if (maView.mode === 'table') {
+    var t = '<div class="mtw"><table class="mt"><tr><th style="text-align:left;padding-left:6px">종목</th>' + MAS.map(function (n) {
+      return '<th data-n="' + n + '" class="' + (n === maView.key ? 'on' : '') + '">' + n + '일' + (n === maView.key ? (maView.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
+    }).join('') + '<th>배열</th></tr>';
+    list.forEach(function (x) {
+      t += '<tr><td class="nm" data-code="' + esc(x.code) + '">' + nm(x) + '</td>' + x.info.dev.map(function (v) {
+        return v == null ? '<td class="c na">–</td>' : '<td class="c" style="background:' + maColor(v) + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</td>';
+      }).join('') + '<td style="background:var(--bg2)"><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></td></tr>';
+    });
+    body.innerHTML = t + '</table></div><div class="lgd"><span>-30%↓</span><span class="grad"></span><span>+30%↑</span></div>' +
+      '<div class="mnote">숫자 = 현재가가 이평선보다 몇 % 위(+) · 아래(−). 열 제목을 누르면 그 기준으로 정렬, 한 번 더 누르면 반대로.</div>';
+  } else {
+    var R = 50;
+    var h = '<div class="ky">' + MAS.map(function (n, i) { return '<span><i style="background:' + MCOL[i] + '"></i>' + n + '일</span>'; }).join('') + '</div>' +
+      '<div class="ax"><span>← 이평선이 아래 (현재가 위)</span><span style="color:var(--accent)">현재가</span><span>이평선이 위 →</span></div>';
+    list.forEach(function (x) {
+      h += '<div class="dr" data-code="' + esc(x.code) + '"><div class="dn2"><em>' + nm(x) + '</em><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></div><div class="trk"><b></b>' +
+        x.info.dev.map(function (v, i) { return v == null ? '' : '<i style="left:' + (50 + Math.max(-R, Math.min(R, -v)) / R * 50) + '%;background:' + MCOL[i] + '"></i>'; }).join('') + '</div></div>';
+    });
+    body.innerHTML = h + '<div class="ax" style="padding-bottom:8px"><span>-50%</span><span>0</span><span>+50%</span></div>';
+  }
+  // 신호
+  var sig = [];
+  list.forEach(function (x) {
+    x.info.sig.forEach(function (s) {
+      sig.push(s.k === 'g' ? '<div><span class="k" style="color:#30cc5a;border-color:rgba(48,204,90,.5)">GOLDEN</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 위로 (' + s.day + ')</span></div>'
+                           : '<div><span class="k" style="color:#f63538;border-color:rgba(246,53,56,.5)">DEAD</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 아래로 (' + s.day + ')</span></div>');
+    });
+    x.info.dev.forEach(function (v, i) {
+      if (i > 0 && v != null && Math.abs(v) <= 1) sig.push('<div><span class="k" style="color:var(--accent);border-color:rgba(255,107,0,.5)">TOUCH</span><span><b>' + esc(x.name) + '</b> ' + MAS[i] + '일선 근접 (' + (v > 0 ? '+' : '') + v.toFixed(1) + '%)</span></div>');
+    });
+  });
+  $('sigCard').hidden = !sig.length;
+  $('sigList').innerHTML = sig.join('');
+}
+$('maSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  maView.mode = b.dataset.v; lsSet('stock-ma-view', maView); render();
+});
+$('maBody').addEventListener('click', function (e) {
+  var th = e.target.closest('th[data-n]');
+  if (th) { var n = Number(th.dataset.n); if (maView.key === n) maView.dir *= -1; else { maView.key = n; maView.dir = 1; } lsSet('stock-ma-view', maView); render(); return; }
+  var c = e.target.closest('[data-code]'); if (c) openDetail(c.dataset.code);
+});
 
 /* ── 종목 상세 (맵 칸 · 보유 목록 둘 다) ── */
 var dCode = null;

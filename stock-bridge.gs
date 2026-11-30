@@ -24,7 +24,8 @@ function doGet(e) {
     return out({ ok: false, error: 'pass' });
   }
   try {
-    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString() });
+    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 2 });
+    if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     var watch = (p.w || '').split(',').map(function (s) { return s.trim(); }).filter(String);
     return out(portfolio(watch));
   } catch (err) {
@@ -119,11 +120,67 @@ function portfolio(watch) {
     var r3 = call('/gbstock/quote/v1/current', { iem_cd: 'SPY' });
     fx = num((r3.Output_0 || {}).currency_prc);
   }
-  return { ok: true, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, errors: errors };
+  var hist = {};
+  Object.keys(quotes).forEach(function (c) {
+    try { var h = history(c); if (h.c.length) hist[c] = h; else errors.push(c + ': 일별 시세 없음'); }
+    catch (e) { errors.push(c + ' 일별: ' + e.message); }
+  });
+  return { ok: true, v: 2, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
+}
+
+/* ── 일별 종가 (이평선 계산용) ──
+ * 오늘 이전 종가만 최대 220개, 오래된 순서. 하루 한 번만 받고 스크립트 속성에 보관 */
+var HIST_N = 220;
+function todayOf(code) {
+  return Utilities.formatDate(new Date(), isKr(code) ? 'Asia/Seoul' : 'America/New_York', 'yyyyMMdd');
+}
+function normDate(d) { // '26/11/30' · '20261130' · '2026-11-30' → 20261130
+  d = String(d || '').replace(/[^0-9]/g, '');
+  return d.length === 6 ? '20' + d : d;
+}
+function fetchHist(code) {
+  var rows = [], today = todayOf(code);
+  if (isKr(code)) {
+    var r = call('/krstock/quote/v1/period', { market_cd: 'UNT', iem_cd: code, edate: today, array_cnt: String(HIST_N + 5), gubun: '1', today_cls_code: '0', fake_tick: '1', view_main_yn: 'Y' });
+    arr(r.Output_1).forEach(function (o) { rows.push([normDate(o.bsop_date), num(o.stck_clpr || o.stck_prpr)]); });
+    if (!rows.length) { // 예비: 일자별 시세
+      var r2 = call('/krstock/quote/v1/currentDaily', { market_cd: 'UNT', iem_cd: code, array_cnt: '100', view_main_yn: 'Y' });
+      arr(r2.Output_0).forEach(function (o) { rows.push([normDate(o.bsop_date), num(o.stck_clpr)]); });
+    }
+  } else {
+    var g = call('/gbstock/quote/v1/period', { iem_cd: code, end_dt: today, count: String(HIST_N + 5), maxavg: '0', gubun: '3', xtick: '0001', today_cls: '0', market_cls: '1' });
+    var a0 = arr(g.Output_0), a1 = arr(g.Output_1);
+    a0.forEach(function (o, i) {
+      var c = a1[i] && num(a1[i].close_prc) || num(o.close_prc) || num(o.trdprc);
+      rows.push([normDate(o.date || (a1[i] && a1[i].date)), c]);
+    });
+  }
+  var seen = {};
+  rows = rows.filter(function (x) { if (!x[0] || !x[1] || x[0] >= today || seen[x[0]]) return false; seen[x[0]] = 1; return true; })
+    .sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }).slice(-HIST_N);
+  return { d: rows.map(function (x) { return x[0]; }), c: rows.map(function (x) { return x[1]; }) };
+}
+function history(code) {
+  var props = PropertiesService.getScriptProperties(), key = 'H_' + code, today = todayOf(code);
+  try { var saved = JSON.parse(props.getProperty(key) || 'null'); if (saved && saved.day === today) return saved.h; } catch (e) {}
+  var h = fetchHist(code);
+  try { props.setProperty(key, JSON.stringify({ day: today, h: h })); } catch (e) {}
+  return h;
+}
+function rawHist(code) { // 응답 모양 확인용
+  var today = todayOf(code);
+  if (isKr(code)) return call('/krstock/quote/v1/period', { market_cd: 'UNT', iem_cd: code, edate: today, array_cnt: '5', gubun: '1', today_cls_code: '0', fake_tick: '1', view_main_yn: 'Y' });
+  return call('/gbstock/quote/v1/period', { iem_cd: code, end_dt: today, count: '5', maxavg: '0', gubun: '3', xtick: '0001', today_cls: '0', market_cls: '1' });
 }
 
 /* 편집기에서 ▶ 실행해서 연결을 먼저 확인할 때 쓰는 함수 */
 function test() {
   var r = portfolio(['005930', 'AAPL']);
+  Object.keys(r.hist).forEach(function (c) { var h = r.hist[c]; r.hist[c] = h.c.length + '일 (' + h.d[0] + '~' + h.d[h.d.length - 1] + ') 마지막 종가 ' + h.c[h.c.length - 1]; });
   Logger.log(JSON.stringify(r, null, 2));
+}
+/* 일별 시세 응답 원본 확인용: 실행하면 삼성전자·AAPL 원본이 로그에 나와요 */
+function testHist() {
+  Logger.log(JSON.stringify(rawHist('005930'), null, 1));
+  Logger.log(JSON.stringify(rawHist('AAPL'), null, 1));
 }
