@@ -91,6 +91,19 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sheet h3{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:var(--accent);display:flex;justify-content:space-between}
 .sheet h3 button{background:none;border:0;color:var(--fg3);font-size:18px;cursor:pointer;line-height:1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.t,.hrow{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hrow .badge,.hrow .mk{flex:none;white-space:nowrap}
+.hrow .badge{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--accent);border:1px solid rgba(255,107,0,.45);padding:0 4px;font-weight:400}
+.dhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dhead b{font-size:16px} .dhead .big{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border)}
+.dgrid div{padding:8px 10px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:2px;min-width:0}
+.dgrid div:nth-child(3n){border-right:0}
+.dgrid div:nth-last-child(-n+3){border-bottom:0}
+.dgrid b{font-family:'IBM Plex Mono',monospace;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.accts{display:flex;flex-direction:column;border:1px solid var(--border)}
+.accts div{display:flex;justify-content:space-between;padding:7px 10px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--fg2)}
+.accts div:last-child{border-bottom:0}
 .hint{font-size:11px;color:var(--fg3);line-height:1.5}
 </style>
 </head>
@@ -156,7 +169,24 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
   </div>
 </div>
 
-<div class="dim" id="dim" hidden onclick="closeWatch()"></div>
+<div class="dim" id="dim" hidden onclick="closeWatch();closeDetail()"></div>
+<div class="sheet" id="dSheet" hidden>
+  <div class="sheet-in">
+    <h3><span>종목 상세</span><button onclick="closeDetail()">×</button></h3>
+    <div class="dhead"><b id="dName"></b><span class="big" id="dPrice"></span></div>
+    <div class="dgrid" id="dGrid"></div>
+    <div class="lbl">계좌별 보유</div>
+    <div class="accts" id="dAccts"></div>
+    <div class="lbl" style="margin-top:4px">손절가 · 목표가 알림</div>
+    <div id="dBar"></div>
+    <div class="row2">
+      <div class="fld"><label id="dStopL">손절가</label><input id="dStop" type="text" inputmode="decimal"></div>
+      <div class="fld"><label id="dTargetL">목표가</label><input id="dTarget" type="text" inputmode="decimal"></div>
+    </div>
+    <div class="msg" id="dMsg" style="color:var(--up)"></div>
+    <div class="btns"><button class="btn" id="dClear">알림 지우기</button><button class="btn pri" id="dSave">저장</button></div>
+  </div>
+</div>
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-in">
     <h3><span id="wTitle">관심 종목 추가</span><button onclick="closeWatch()">×</button></h3>
@@ -172,9 +202,10 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 </div>
 
 <script>
-var K_CFG = 'stock-cfg-v1', K_WATCH = 'stock-watch-v1', K_CACHE = 'stock-cache-v1';
+var K_CFG = 'stock-cfg-v1', K_WATCH = 'stock-watch-v1', K_CACHE = 'stock-cache-v1', K_HALERT = 'stock-hold-alerts-v1';
 function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+var hAlert = lsGet(K_HALERT, {}), lastRows = [], lastTot = 0;
 var cfg = lsGet(K_CFG, null), watch = lsGet(K_WATCH, []), cache = lsGet(K_CACHE, null);
 
 function $(id) { return document.getElementById(id); }
@@ -197,15 +228,15 @@ function build(d) {
   var fx = d.fx || 0, map = {};
   (d.holdings || []).forEach(function (h) { // 여러 계좌의 같은 종목 합치기
     var m = map[h.code];
-    if (!m) map[h.code] = { mkt: h.mkt, code: h.code, name: h.name, qty: h.qty, cost: h.qty * h.avg };
-    else { m.qty += h.qty; m.cost += h.qty * h.avg; }
+    if (!m) m = map[h.code] = { mkt: h.mkt, code: h.code, name: h.name, qty: 0, cost: 0, accts: [] };
+    m.qty += h.qty; m.cost += h.qty * h.avg; m.accts.push({ acct: h.acct, qty: h.qty, avg: h.avg });
   });
   var rows = Object.keys(map).map(function (c) {
     var h = map[c], q = (d.quotes || {})[c] || {};
     var rate = h.mkt === 'US' ? fx : 1;
     var price = q.price || (h.cost / h.qty), prev = q.prev || price;
     return {
-      mkt: h.mkt, code: c, name: clean(h.name) || clean(q.name) || c, qty: h.qty, avg: h.cost / h.qty, price: price,
+      mkt: h.mkt, code: c, name: clean(h.name) || clean(q.name) || c, qty: h.qty, accts: h.accts, prev: prev, avg: h.cost / h.qty, price: price,
       dayPct: prev ? (price / prev - 1) * 100 : 0,
       val: h.qty * price * rate, cost: h.cost * rate, day: h.qty * (price - prev) * rate
     };
@@ -229,12 +260,14 @@ function render() {
     var t = new Date(d.ts);
     $('updTxt').textContent = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' 갱신' + (d.fx ? ' · 환율 ' + d.fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : '');
   }
+  lastRows = rows; lastTot = tot;
   drawHeat(rows, tot);
 
   $('holdCnt').textContent = rows.length + '종목';
   $('holdList').innerHTML = rows.length ? rows.map(function (r) {
     var p = r.val - r.cost;
-    return '<div class="hrow"><span class="n"><em>' + esc(r.name) + '</em><span class="mk">' + r.mkt + '</span></span><span class="p">' + px(r.mkt, r.price) + '</span>' +
+    var al = hAlert[r.code], hit = al && ((al.target && r.price >= al.target) || (al.stop && r.price <= al.stop));
+    return '<div class="hrow" data-code="' + esc(r.code) + '"><span class="n"><em>' + esc(r.name) + '</em><span class="mk">' + r.mkt + '</span>' + (al && (al.stop || al.target) ? '<span class="badge">' + (hit ? '도달' : '알림') + '</span>' : '') + '</span><span class="p">' + px(r.mkt, r.price) + '</span>' +
       '<span class="s2">' + r.qty.toLocaleString('ko-KR') + '주 · 평단 ' + px(r.mkt, r.avg) + '</span>' +
       '<span class="c"><span class="' + cls(r.dayPct) + '">' + pct(r.dayPct) + '</span> · <span class="' + cls(p) + '">' + signed(p, won) + ' (' + pct(r.cost ? p / r.cost * 100 : 0) + ')</span></span></div>';
   }).join('') : '<div class="empty">' + (d.ts ? '나무 계좌에 보유 종목이 없어요' : '새로고침하면 나무 계좌에서 보유 종목을 불러와요') + '</div>';
@@ -263,7 +296,7 @@ function drawHeat(rows, tot) {
     if (!items.length) return;
     if (items.length === 1) {
       var r = items[0], big = w > 70 && h > 40;
-      html += '<div class="t" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background:' + color(r.dayPct) + '">' +
+      html += '<div class="t" data-code="' + esc(r.code) + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px;background:' + color(r.dayPct) + '">' +
         (w > 34 && h > 20 ? '<span>' + esc(r.mkt === 'KR' ? r.name : r.code) + '</span>' : '') + (big ? '<small>' + pct(r.dayPct) + '</small>' : '') + '</div>';
       return;
     }
@@ -280,6 +313,11 @@ function drawHeat(rows, tot) {
 
 function renderWatch(d) {
   var q = d.quotes || {}, alerts = [];
+  lastRows.forEach(function (r) {
+    var al = hAlert[r.code]; if (!al) return;
+    if (al.target && r.price >= al.target) alerts.push('🔔 보유 <b>' + esc(r.name) + '</b>이(가) 목표가 <b class="m">' + px(r.mkt, al.target) + '</b>에 도달했어요 (현재 ' + px(r.mkt, r.price) + ')');
+    if (al.stop && r.price <= al.stop) alerts.push('⚠️ 보유 <b>' + esc(r.name) + '</b>이(가) 손절가 <b class="m">' + px(r.mkt, al.stop) + '</b> 아래예요 (현재 ' + px(r.mkt, r.price) + ')');
+  });
   $('watchList').innerHTML = watch.length ? watch.map(function (w, i) {
     var o = q[w.code], mkt = isKr(w.code) ? 'KR' : 'US';
     var price = o ? o.price : null, dp = o && o.prev ? (o.price / o.prev - 1) * 100 : 0;
@@ -357,7 +395,7 @@ function openWatch(i) {
   $('wDel').hidden = !w; $('wDel').textContent = '삭제'; $('wMsg').textContent = '';
   $('dim').hidden = false; $('sheet').hidden = false;
 }
-function closeWatch() { $('dim').hidden = true; $('sheet').hidden = true; }
+function closeWatch() { $('sheet').hidden = true; if ($('dSheet').hidden) $('dim').hidden = true; }
 $('wSave').onclick = function () {
   var code = $('wCode').value.trim().toUpperCase();
   if (!code) { $('wMsg').textContent = '종목코드를 넣어 주세요'; return; }
@@ -374,6 +412,52 @@ $('wDel').onclick = function () {
   if (!wDelArmed) { wDelArmed = true; this.textContent = '한 번 더 눌러 삭제'; return; }
   watch.splice(wIdx, 1); lsSet(K_WATCH, watch); closeWatch(); render();
 };
+
+/* ── 종목 상세 (맵 칸 · 보유 목록 둘 다) ── */
+var dCode = null;
+function openDetail(code) {
+  var r = lastRows.find(function (x) { return x.code === code; }); if (!r) return;
+  dCode = code;
+  var pnl = r.val - r.cost, rate = r.mkt === 'US' ? (cache && cache.fx || 0) : 1;
+  $('dName').innerHTML = esc(r.name) + ' <span class="mk">' + r.mkt + ' · ' + esc(r.code) + '</span>';
+  $('dPrice').innerHTML = px(r.mkt, r.price) + ' <span class="' + cls(r.dayPct) + '" style="font-size:13px">' + pct(r.dayPct) + '</span>';
+  var cells = [
+    ['수량', r.qty.toLocaleString('ko-KR') + '주'], ['평단', px(r.mkt, r.avg)], ['전일 종가', px(r.mkt, r.prev)],
+    ['평가금액', won(r.val) + '원' + (r.mkt === 'US' ? '<br><span class="lbl">' + px('US', r.qty * r.price) + '</span>' : '')],
+    ['평가손익', '<span class="' + cls(pnl) + '">' + signed(pnl, won) + '</span><br><span class="lbl ' + cls(pnl) + '">' + pct(r.cost ? pnl / r.cost * 100 : 0) + '</span>'],
+    ['비중', (lastTot ? (r.val / lastTot * 100).toFixed(1) : 0) + '%<br><span class="lbl">오늘 ' + signed(r.day, won) + '</span>']
+  ];
+  $('dGrid').innerHTML = cells.map(function (c) { return '<div><span class="lbl">' + c[0] + '</span><b>' + c[1] + '</b></div>'; }).join('');
+  $('dAccts').innerHTML = (r.accts || []).map(function (a) {
+    return '<div><span>계좌 …' + esc(a.acct || '') + '</span><span>' + a.qty.toLocaleString('ko-KR') + '주 · 평단 ' + px(r.mkt, a.avg) + '</span></div>';
+  }).join('');
+  var al = hAlert[code] || {};
+  $('dStop').value = al.stop || ''; $('dTarget').value = al.target || '';
+  $('dStopL').textContent = '손절가' + (r.mkt === 'US' ? ' ($)' : ' (원)'); $('dTargetL').textContent = '목표가' + (r.mkt === 'US' ? ' ($)' : ' (원)');
+  $('dMsg').textContent = '';
+  drawDBar(r, al);
+  $('dim').hidden = false; $('dSheet').hidden = false;
+}
+function drawDBar(r, al) {
+  var h = '';
+  if (al.stop && al.target && al.target > al.stop) {
+    var pos = Math.max(0, Math.min(1, (r.price - al.stop) / (al.target - al.stop))) * 100;
+    h = '<div class="bar"><i style="left:' + pos + '%"></i></div>';
+  }
+  if (al.stop || al.target) h += '<div class="ends" style="margin-top:6px"><span>' + (al.stop ? '손절 ' + px(r.mkt, al.stop) + ' (' + pct((al.stop / r.price - 1) * 100) + ')' : '') + '</span><span>' + (al.target ? '목표 ' + px(r.mkt, al.target) + ' (' + pct((al.target / r.price - 1) * 100) + ')' : '') + '</span></div>';
+  else h = '<div class="hint">손절가나 목표가를 넣으면 도달했을 때 맨 위에 알림이 떠요.</div>';
+  $('dBar').innerHTML = h;
+}
+function closeDetail() { $('dSheet').hidden = true; if ($('sheet').hidden) $('dim').hidden = true; }
+$('dSave').onclick = function () {
+  var stop = numIn('dStop'), target = numIn('dTarget');
+  if (stop && target && stop >= target) { $('dMsg').textContent = '손절가는 목표가보다 낮아야 해요'; return; }
+  if (stop || target) hAlert[dCode] = { stop: stop, target: target }; else delete hAlert[dCode];
+  lsSet(K_HALERT, hAlert); closeDetail(); render();
+};
+$('dClear').onclick = function () { delete hAlert[dCode]; lsSet(K_HALERT, hAlert); closeDetail(); render(); };
+$('heat').addEventListener('click', function (e) { var t = e.target.closest('[data-code]'); if (t) openDetail(t.dataset.code); });
+$('holdList').addEventListener('click', function (e) { var t = e.target.closest('[data-code]'); if (t) openDetail(t.dataset.code); });
 
 render();
 if (cfg) refresh();
