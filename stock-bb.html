@@ -179,6 +179,7 @@ var cfg = lsGet(K_CFG, null), watch = lsGet(K_WATCH, []), cache = lsGet(K_CACHE,
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function clean(n) { return String(n == null ? '' : n).replace(/^[^0-9A-Za-z가-힣]+/, '').trim(); } // 시세 이름 앞 *·# 같은 표시 제거
 function isKr(code) { return /^[0-9][0-9A-Z]{5}$/.test(code); }
 function won(n) { // 원 단위 → "4,821만" / "1.2억"
   var a = Math.abs(n), s = n < 0 ? '-' : '';
@@ -204,7 +205,7 @@ function build(d) {
     var rate = h.mkt === 'US' ? fx : 1;
     var price = q.price || (h.cost / h.qty), prev = q.prev || price;
     return {
-      mkt: h.mkt, code: c, name: q.name || h.name || c, qty: h.qty, avg: h.cost / h.qty, price: price,
+      mkt: h.mkt, code: c, name: clean(h.name) || clean(q.name) || c, qty: h.qty, avg: h.cost / h.qty, price: price,
       dayPct: prev ? (price / prev - 1) * 100 : 0,
       val: h.qty * price * rate, cost: h.cost * rate, day: h.qty * (price - prev) * rate
     };
@@ -247,11 +248,16 @@ function drawHeat(rows, tot) {
   if (!rows.length) { el.innerHTML = '<div class="empty">보유 종목이 생기면 여기에 비중 지도가 나와요</div>'; el.style.height = 'auto'; return; }
   el.style.height = '230px';
   var W = el.clientWidth || 340, H = 230, html = '';
+  // 미국식 히트맵 색 (상승 연두 · 하락 빨강 · 보합 회색), 3% 이상이면 가장 진하게
+  var UP = ['#414554', '#35764e', '#2f9e4f', '#30cc5a'], DN = ['#414554', '#8b444e', '#bf4045', '#f63538'];
+  function mix(c1, c2, t) {
+    var a = parseInt(c1.slice(1), 16), b = parseInt(c2.slice(1), 16);
+    var r = Math.round((a >> 16) + ((b >> 16) - (a >> 16)) * t), g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t), bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+    return 'rgb(' + r + ',' + g + ',' + bl + ')';
+  }
   function color(p) {
-    var a = Math.min(Math.abs(p) / 3, 1);
-    if (Math.abs(p) < 0.05) return '#3a4150';
-    return p > 0 ? 'rgb(' + Math.round(110 + 120 * a) + ',' + Math.round(60 - 10 * a) + ',' + Math.round(66 - 10 * a) + ')'
-                 : 'rgb(' + Math.round(50 - 5 * a) + ',' + Math.round(80 + 20 * a) + ',' + Math.round(140 + 80 * a) + ')';
+    var x = Math.min(Math.abs(p), 3), pal = p >= 0 ? UP : DN, i = Math.min(Math.floor(x), 2);
+    return mix(pal[i], pal[i + 1], x - i);
   }
   function split(items, x, y, w, h) {
     if (!items.length) return;
@@ -278,8 +284,8 @@ function renderWatch(d) {
     var o = q[w.code], mkt = isKr(w.code) ? 'KR' : 'US';
     var price = o ? o.price : null, dp = o && o.prev ? (o.price / o.prev - 1) * 100 : 0;
     var hitT = price != null && w.target && price >= w.target, hitS = price != null && w.stop && price <= w.stop;
-    if (hitT) alerts.push('🔔 <b>' + esc(o.name || w.code) + '</b>이(가) 목표가 <b class="m">' + px(mkt, w.target) + '</b>에 도달했어요 (현재 ' + px(mkt, price) + ')');
-    if (hitS) alerts.push('⚠️ <b>' + esc(o.name || w.code) + '</b>이(가) 손절가 <b class="m">' + px(mkt, w.stop) + '</b> 아래예요 (현재 ' + px(mkt, price) + ')');
+    if (hitT) alerts.push('🔔 <b>' + esc(clean(o.name) || w.code) + '</b>이(가) 목표가 <b class="m">' + px(mkt, w.target) + '</b>에 도달했어요 (현재 ' + px(mkt, price) + ')');
+    if (hitS) alerts.push('⚠️ <b>' + esc(clean(o.name) || w.code) + '</b>이(가) 손절가 <b class="m">' + px(mkt, w.stop) + '</b> 아래예요 (현재 ' + px(mkt, price) + ')');
     var bar = '';
     if (price != null && w.stop && w.target && w.target > w.stop) {
       var pos = Math.max(0, Math.min(1, (price - w.stop) / (w.target - w.stop))) * 100;
@@ -287,7 +293,7 @@ function renderWatch(d) {
     }
     var ends = (w.stop || w.target) ? '<div class="ends"><span class="' + (hitS ? 'hit' : '') + '">' + (w.stop ? '손절 ' + px(mkt, w.stop) + (hitS ? ' ✓' : '') : '') + '</span>' +
       '<span class="' + (hitT ? 'hit' : '') + '">' + (w.target ? '목표 ' + px(mkt, w.target) + (hitT ? ' ✓' : (price ? ' (' + pct((w.target / price - 1) * 100) + ')' : '')) : '') + '</span></div>' : '';
-    return '<div class="w" data-i="' + i + '"><div class="a"><span>' + esc(o && o.name || w.code) + ' <span class="mk">' + mkt + '</span></span>' +
+    return '<div class="w" data-i="' + i + '"><div class="a"><span>' + esc(o && clean(o.name) || w.code) + ' <span class="mk">' + mkt + '</span></span>' +
       '<span class="m ' + cls(dp) + '">' + (price != null ? px(mkt, price) + ' ' + pct(dp) : '<span class="flat">새로고침 필요</span>') + '</span></div>' + bar + ends + '</div>';
   }).join('') : '<div class="empty">＋ 추가로 지켜볼 종목과 목표가·손절가를 넣어보세요</div>';
   $('alerts').innerHTML = alerts.map(function (a) { return '<div class="card al"><span>' + a + '</span></div>'; }).join('');
