@@ -149,11 +149,8 @@ function fetchHist(code) {
     }
   } else {
     var g = call('/gbstock/quote/v1/period', { iem_cd: code, end_dt: today, count: String(HIST_N + 5), maxavg: '0', gubun: '3', xtick: '0001', today_cls: '0', market_cls: '1' });
-    var a0 = arr(g.Output_0), a1 = arr(g.Output_1);
-    a0.forEach(function (o, i) {
-      var c = a1[i] && num(a1[i].close_prc) || num(o.close_prc) || num(o.trdprc);
-      rows.push([normDate(o.date || (a1[i] && a1[i].date)), c]);
-    });
+    // Output_0 = 요약 1건, Output_1 = 일봉 목록 (trade_date, close_prc)
+    arr(g.Output_1).forEach(function (o) { rows.push([normDate(o.trade_date || o.bsop_date), num(o.close_prc)]); });
   }
   var seen = {};
   rows = rows.filter(function (x) { if (!x[0] || !x[1] || x[0] >= today || seen[x[0]]) return false; seen[x[0]] = 1; return true; })
