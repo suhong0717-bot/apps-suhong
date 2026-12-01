@@ -562,7 +562,7 @@ function openDetail(code) {
   ];
   $('dGrid').innerHTML = cells.map(function (c) { return '<div><span class="lbl">' + c[0] + '</span><b>' + c[1] + '</b></div>'; }).join('');
   $('dAccts').innerHTML = (r.accts || []).map(function (a) {
-    return '<div><span>계좌 …' + esc(a.acct || '') + '</span><span>' + a.qty.toLocaleString('ko-KR') + '주 · 평단 ' + px(r.mkt, a.avg) + '</span></div>';
+    return '<div><span>계좌 ' + esc(a.acct || '') + '</span><span>' + a.qty.toLocaleString('ko-KR') + '주 · 평단 ' + px(r.mkt, a.avg) + '</span></div>';
   }).join('');
   var al = hAlert[code] || {};
   $('dStop').value = al.stop || ''; $('dTarget').value = al.target || '';

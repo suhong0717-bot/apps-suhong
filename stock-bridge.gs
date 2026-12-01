@@ -24,7 +24,7 @@ function doGet(e) {
     return out({ ok: false, error: 'pass' });
   }
   try {
-    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 2 });
+    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 3 });
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     var watch = (p.w || '').split(',').map(function (s) { return s.trim(); }).filter(String);
     return out(portfolio(watch));
@@ -79,21 +79,24 @@ function isKr(code) { return /^[0-9][0-9A-Z]{5}$/.test(code); }
 function portfolio(watch) {
   var errors = [], holdings = [];
   var acc = call('/n2/acctinfo', {});
-  var accts = arr(acc.Output_0).filter(function (a) { return a.acct_type === '01' || a.acct_type === '02'; });
+  var accts = arr(acc.Output_0).filter(function (a) { return a.acct_no; }); // 모든 계좌 (CMA·종합·연금·ISA)
+  var acctInfo = [];
   if (!accts.length) errors.push('계좌 목록 없음: ' + (acc.rsp_msg || ''));
 
   accts.forEach(function (a) {
-    var tail = String(a.acct_no).slice(-4);
+    var no = String(a.acct_no).replace(/[^0-9]/g, ''), tail = no.slice(0, 3) + '-' + no.slice(3, 5); // 앞 5자리 (예: 202-01)
+    var nKr = 0, nUs = 0;
     var kr = call('/krstock/inquiry/v1/balance', { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'UNT', aly_qut_cd: '2' });
     arr(kr.Output_1).forEach(function (h) {
       var q = num(h.itg_bnc_qty); if (!q) return;
-      holdings.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q, avg: num(h.phs_pr), acct: tail });
+      nKr++; holdings.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q, avg: num(h.phs_pr), acct: tail });
     });
     var gb = call('/gbstock/inquiry/v1/balance', { act_no: a.acct_no, qut_iqr_dit_cd: '9', fc_sec_trd_nat_cd: '200', cur_cd: 'USD', xns_dit_cd: '0' });
     arr(gb.Output_1).forEach(function (h) {
       var q = num(h.cns_bse_bnc_qty); if (!q) return;
-      holdings.push({ mkt: 'US', code: String(h.iem_cd).trim(), name: h.iem_nm, qty: q, avg: num(h.fc_avg_phs_pr || h.fc_phs_uit_pr), acct: tail });
+      nUs++; holdings.push({ mkt: 'US', code: String(h.iem_cd).trim(), name: h.iem_nm, qty: q, avg: num(h.fc_avg_phs_pr || h.fc_phs_uit_pr), acct: tail });
     });
+    acctInfo.push({ acct: tail, type: a.acct_type, kr: nKr, us: nUs, krMsg: kr.rsp_msg, usMsg: gb.rsp_msg, krSum: kr.Output_0, usSum: gb.Output_0 });
   });
 
   // 시세: 보유 + 관심 종목 (중복 제거)
@@ -125,7 +128,7 @@ function portfolio(watch) {
     try { var h = history(c); if (h.c.length) hist[c] = h; else errors.push(c + ': 일별 시세 없음'); }
     catch (e) { errors.push(c + ' 일별: ' + e.message); }
   });
-  return { ok: true, v: 2, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
+  return { ok: true, v: 3, accts: acctInfo, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
 }
 
 /* ── 일별 종가 (이평선 계산용) ──
@@ -181,6 +184,7 @@ function rawHist(code) { // 응답 모양 확인용
 /* 편집기에서 ▶ 실행해서 연결을 먼저 확인할 때 쓰는 함수 */
 function test() {
   var r = portfolio(['005930', 'AAPL']);
+  delete r.quotes; r.holdings = r.holdings.length + '건';
   Object.keys(r.hist).forEach(function (c) { var h = r.hist[c]; r.hist[c] = h.c.length + '일 (' + h.d[0] + '~' + h.d[h.d.length - 1] + ') 마지막 종가 ' + h.c[h.c.length - 1]; });
   Logger.log(JSON.stringify(r, null, 2));
 }
