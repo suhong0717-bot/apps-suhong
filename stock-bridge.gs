@@ -174,7 +174,7 @@ function portfolio(watch) {
 
 /* ── 일별 종가 (이평선 계산용) ──
  * 오늘 이전 종가만 최대 220개, 오래된 순서. 하루 한 번만 받고 스크립트 속성에 보관 */
-var HIST_N = 220;
+var HIST_N = 260; // 약 1년 (거래일)
 function todayOf(code) {
   if (isKr(code)) return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
   // 미국: 장 마감(16시 ET) 이후는 다음 거래일 기준 → 그날 종가까지 지난 종가로 포함
