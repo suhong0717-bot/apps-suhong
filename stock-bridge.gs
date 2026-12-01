@@ -132,7 +132,9 @@ function portfolio(watch) {
  * 오늘 이전 종가만 최대 220개, 오래된 순서. 하루 한 번만 받고 스크립트 속성에 보관 */
 var HIST_N = 220;
 function todayOf(code) {
-  return Utilities.formatDate(new Date(), isKr(code) ? 'Asia/Seoul' : 'America/New_York', 'yyyyMMdd');
+  if (isKr(code)) return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+  // 미국: 장 마감(16시 ET) 이후는 다음 거래일 기준 → 그날 종가까지 지난 종가로 포함
+  return Utilities.formatDate(new Date(Date.now() + 8 * 3600 * 1000), 'America/New_York', 'yyyyMMdd');
 }
 function normDate(d) { // '26/11/30' · '20261130' · '2026-11-30' → 20261130
   d = String(d || '').replace(/[^0-9]/g, '');
@@ -141,8 +143,13 @@ function normDate(d) { // '26/11/30' · '20261130' · '2026-11-30' → 20261130
 function fetchHist(code) {
   var rows = [], today = todayOf(code);
   if (isKr(code)) {
-    var r = call('/krstock/quote/v1/period', { market_cd: 'UNT', iem_cd: code, edate: today, array_cnt: String(HIST_N + 5), gubun: '1', today_cls_code: '0', fake_tick: '1', view_main_yn: 'Y' });
-    arr(r.Output_1).forEach(function (o) { rows.push([normDate(o.bsop_date), num(o.stck_clpr || o.stck_prpr)]); });
+    // KRX 기준 일봉 (통합 UNT는 일부 종목이 최근 몇 달만 나옴) → 부족하면 UNT로 한 번 더
+    ['KRX', 'UNT'].some(function (mk) {
+      var r = call('/krstock/quote/v1/period', { market_cd: mk, iem_cd: code, edate: today, array_cnt: String(HIST_N + 5), gubun: '1', today_cls_code: '0', fake_tick: '1', view_main_yn: 'Y' });
+      var got = arr(r.Output_1).map(function (o) { return [normDate(o.bsop_date), num(o.stck_clpr || o.stck_prpr)]; });
+      if (got.length > rows.length) rows = got;
+      return rows.length >= HIST_N;
+    });
     if (!rows.length) { // 예비: 일자별 시세
       var r2 = call('/krstock/quote/v1/currentDaily', { market_cd: 'UNT', iem_cd: code, array_cnt: '100', view_main_yn: 'Y' });
       arr(r2.Output_0).forEach(function (o) { rows.push([normDate(o.bsop_date), num(o.stck_clpr)]); });
@@ -158,7 +165,8 @@ function fetchHist(code) {
   return { d: rows.map(function (x) { return x[0]; }), c: rows.map(function (x) { return x[1]; }) };
 }
 function history(code) {
-  var props = PropertiesService.getScriptProperties(), key = 'H_' + code, today = todayOf(code);
+  var props = PropertiesService.getScriptProperties(), key = 'H2_' + code, today = todayOf(code);
+  if (props.getProperty('H_' + code)) props.deleteProperty('H_' + code); // 옛 저장본 정리
   try { var saved = JSON.parse(props.getProperty(key) || 'null'); if (saved && saved.day === today) return saved.h; } catch (e) {}
   var h = fetchHist(code);
   try { props.setProperty(key, JSON.stringify({ day: today, h: h })); } catch (e) {}
