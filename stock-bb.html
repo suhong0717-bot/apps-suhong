@@ -506,7 +506,7 @@ $('wDel').onclick = function () {
 };
 
 /* ── 이평선 ── */
-var MAS = [5, 20, 60, 120, 200], MCOL = ['#ffd166', '#4cc9f0', '#b388ff', '#ff8fab', '#e8eaf0'];
+var MAS = [5, 20, 60, 120, 200], MCOL = ['#e53935', '#f2c46d', '#2e9e62', '#3d5afe', '#8b93a3']; // 나무 차트 색: 5 빨강 · 20 노랑 · 60 초록 · 120 파랑 · 200 검정(어두운 화면이라 회색)
 var maView = lsGet('stock-ma-view', { mode: 'table', key: 20, dir: 1 });
 function maColor(p) {
   var UP = ['#2a2f3a', '#35764e', '#2f9e4f', '#30cc5a'], DN = ['#2a2f3a', '#8b444e', '#bf4045', '#f63538'];
@@ -609,7 +609,7 @@ $('achips').addEventListener('click', function (e) {
 
 /* ── 이평선 상세 팝업 ── */
 var maList = [], mCode = null, mDays = lsGet('stock-ma-days', 126);
-var MCOL2 = { 5: '#ffd166', 20: '#4cc9f0', 60: '#b388ff', 120: '#ff8fab', 200: '#e8eaf0' };
+var MCOL2 = { 5: MCOL[0], 20: MCOL[1], 60: MCOL[2], 120: MCOL[3], 200: MCOL[4] };
 function openMA(code) {
   var x = maList.find(function (y) { return y.code === code; }); if (!x) return;
   mCode = code;
@@ -621,7 +621,7 @@ function openMA(code) {
     chips += '<span style="color:' + (sg.k === 'g' ? '#30cc5a' : '#f63538') + ';border-color:' + (sg.k === 'g' ? 'rgba(48,204,90,.45)' : 'rgba(246,53,56,.45)') + '">' + (sg.k === 'g' ? 'GOLDEN' : 'DEAD') + ' 20/60 · ' + sg.day + '</span>';
   });
   $('mChips').innerHTML = chips;
-  $('mLg').innerHTML = '<span><i style="background:#a0a8b8"></i>종가</span>' + MAS.map(function (n) { return '<span><i style="background:' + MCOL2[n] + '"></i>' + n + '일</span>'; }).join('');
+  $('mLg').innerHTML = '<span><i style="background:#e8eaf0"></i>종가</span>' + MAS.map(function (n) { return '<span><i style="background:' + MCOL2[n] + '"></i>' + n + '일</span>'; }).join('');
   drawMAChart(x);
   var series = x.hist.c.concat([x.price]), last = series.length - 1;
   $('mRows').innerHTML = MAS.map(function (n, i) {
@@ -656,7 +656,7 @@ function drawMAChart(x) {
     g += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="' + ['start', 'middle', 'end'][j] + '">' + dd + '</text>';
   });
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><g font-family="IBM Plex Mono,monospace" font-size="9" fill="#556070">' + g + '</g>';
-  svg += '<polyline fill="none" stroke="#a0a8b8" stroke-width="1.4" points="' + series.slice(st).map(function (v, k) { return X(st + k).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ') + '"/>';
+  svg += '<polyline fill="none" stroke="#e8eaf0" stroke-width="1.2" stroke-opacity=".85" points="' + series.slice(st).map(function (v, k) { return X(st + k).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ') + '"/>';
   lines.slice().reverse().forEach(function (l) { if (l.pts.length > 1) svg += '<polyline fill="none" stroke="' + MCOL2[l.n] + '" stroke-width="1.2" points="' + l.pts.map(function (p) { return X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' ') + '"/>'; });
   svg += '<circle cx="' + X(last).toFixed(1) + '" cy="' + Y(x.price).toFixed(1) + '" r="3.5" fill="#ff6b00"/></svg>';
   $('mChart').innerHTML = svg;
