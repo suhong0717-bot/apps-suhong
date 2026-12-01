@@ -137,6 +137,9 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sig{display:flex;flex-direction:column}
 .sig div{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px;line-height:1.4}
 .sig div:last-child{border-bottom:0}
+.sig div.pos{background:rgba(48,204,90,.08);box-shadow:inset 3px 0 0 #30cc5a}
+.sig div.neg{background:rgba(246,53,56,.08);box-shadow:inset 3px 0 0 #f63538}
+.sig div.neu{background:rgba(255,107,0,.06);box-shadow:inset 3px 0 0 var(--accent)}
 .sig .k{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:1px 5px;border:1px solid;flex:none}
 .t,.hrow{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hrow .badge,.hrow .mk{flex:none;white-space:nowrap}
@@ -579,13 +582,15 @@ function renderMA(d, rows) {
   var sig = [];
   list.forEach(function (x) {
     x.info.sig.forEach(function (s) {
-      sig.push(s.k === 'g' ? '<div><span class="k" style="color:#30cc5a;border-color:rgba(48,204,90,.5)">GOLDEN</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 위로 (' + s.day + ')</span></div>'
-                           : '<div><span class="k" style="color:#f63538;border-color:rgba(246,53,56,.5)">DEAD</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 아래로 (' + s.day + ')</span></div>');
+      sig.push(s.k === 'g' ? '<div class="pos"><span class="k" style="color:#30cc5a;border-color:rgba(48,204,90,.5)">GOLDEN</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 위로 (' + s.day + ')</span></div>'
+                           : '<div class="neg"><span class="k" style="color:#f63538;border-color:rgba(246,53,56,.5)">DEAD</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 아래로 (' + s.day + ')</span></div>');
     });
     x.info.dev.forEach(function (v, i) {
-      if (i > 0 && v != null && Math.abs(v) <= 1) sig.push('<div><span class="k" style="color:var(--accent);border-color:rgba(255,107,0,.5)">TOUCH</span><span><b>' + esc(x.name) + '</b> ' + MAS[i] + '일선 근접 (' + (v > 0 ? '+' : '') + v.toFixed(1) + '%)</span></div>');
+      if (i > 0 && v != null && Math.abs(v) <= 1) sig.push('<div class="neu"><span class="k" style="color:var(--accent);border-color:rgba(255,107,0,.5)">TOUCH</span><span><b>' + esc(x.name) + '</b> ' + MAS[i] + '일선 근접 (' + (v > 0 ? '+' : '') + v.toFixed(1) + '%) · ' + (v > 0 ? '위에 있는 저항선' : '아래에 있는 지지선') + '</span></div>');
     });
   });
+  var ord = { pos: 0, neu: 1, neg: 2 };
+  sig.sort(function (a, b) { return ord[/class="(\w+)"/.exec(a)[1]] - ord[/class="(\w+)"/.exec(b)[1]]; });
   $('sigCard').hidden = !sig.length;
   $('sigList').innerHTML = sig.join('');
 }
