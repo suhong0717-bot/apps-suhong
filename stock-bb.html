@@ -517,11 +517,11 @@ function maColor(p) {
 function maAt(series, i, n) { if (i - n + 1 < 0) return null; var s = 0; for (var k = i - n + 1; k <= i; k++) s += series[k]; return s / n; }
 function maInfo(price, h) {
   var series = h.c.concat([price]), last = series.length - 1;
-  var dev = MAS.map(function (n) { var m = maAt(series, last, n); return m ? (price / m - 1) * 100 : null; });
+  var dev = MAS.map(function (n) { var m = maAt(series, last, n); return m ? (m / price - 1) * 100 : null; }); // 나무 기준: 이평선까지 현재가가 몇 % 움직여야 닿나
   var ok = dev.filter(function (x) { return x != null; });
   var st = ['혼조', 'mix'];
   if (ok.length === MAS.length) {
-    var ma = dev.map(function (x) { return 1 / (1 + x / 100); });
+    var ma = dev.map(function (x) { return 1 + x / 100; });
     if (ma.every(function (v, i) { return i === 0 || ma[i - 1] > v; })) st = ['정배열', 'up'];
     else if (ma.every(function (v, i) { return i === 0 || ma[i - 1] < v; })) st = ['역배열', 'dn'];
   } else st = ['–', 'mix'];
@@ -560,18 +560,18 @@ function renderMA(d, rows) {
     }).join('') + '<th>배열</th></tr>';
     list.forEach(function (x) {
       t += '<tr data-code="' + esc(x.code) + '"><td class="nm">' + nm(x) + '</td>' + x.info.dev.map(function (v) {
-        return v == null ? '<td class="c na">–</td>' : '<td class="c" style="background:' + maColor(v) + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</td>';
+        return v == null ? '<td class="c na">–</td>' : '<td class="c" style="background:' + maColor(-v) + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</td>';
       }).join('') + '<td style="background:var(--bg2)"><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></td></tr>';
     });
-    body.innerHTML = t + '</table></div><div class="lgd"><span>-30%↓</span><span class="grad"></span><span>+30%↑</span></div>' +
-      '<div class="mnote">숫자 = 현재가가 이평선보다 몇 % 위(+) · 아래(−). 열 제목을 누르면 그 기준으로 정렬, 한 번 더 누르면 반대로.</div>';
+    body.innerHTML = t + '</table></div><div class="lgd"><span>이평선 아래</span><span class="grad"></span><span>이평선 위</span></div>' +
+      '<div class="mnote">숫자 = 현재가가 몇 % 움직여야 이평선에 닿는지 (나무 기준). + 는 올라야, − 는 내려야 닿아요. 색은 연두 = 현재가가 이평선 위, 빨강 = 아래. 열 제목을 누르면 정렬, 한 번 더 누르면 반대로.</div>';
   } else {
     var R = 50;
     var h = '<div class="ky">' + MAS.map(function (n, i) { return '<span><i style="background:' + MCOL[i] + '"></i>' + n + '일</span>'; }).join('') + '</div>' +
       '<div class="ax"><span>← 이평선이 아래 (현재가 위)</span><span style="color:var(--accent)">현재가</span><span>이평선이 위 →</span></div>';
     list.forEach(function (x) {
       h += '<div class="dr" data-code="' + esc(x.code) + '"><div class="dn2"><em>' + nm(x) + '</em><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></div><div class="trk"><b></b>' +
-        x.info.dev.map(function (v, i) { return v == null ? '' : '<i style="left:' + (50 + Math.max(-R, Math.min(R, -v)) / R * 50) + '%;background:' + MCOL[i] + '"></i>'; }).join('') + '</div></div>';
+        x.info.dev.map(function (v, i) { return v == null ? '' : '<i style="left:' + (50 + Math.max(-R, Math.min(R, v)) / R * 50) + '%;background:' + MCOL[i] + '"></i>'; }).join('') + '</div></div>';
     });
     body.innerHTML = h + '<div class="ax" style="padding-bottom:8px"><span>-50%</span><span>0</span><span>+50%</span></div>';
   }
@@ -616,7 +616,7 @@ function openMA(code) {
   $('mName').innerHTML = esc(x.name) + ' <span class="mk">' + x.mkt + ' · ' + esc(x.code) + '</span>';
   $('mPrice').innerHTML = px(x.mkt, x.price) + ' <span class="' + cls(x.dayPct) + '" style="font-size:13px">' + pct(x.dayPct) + '</span>';
   var d = x.info.dev, chips = '<span class="st ' + x.info.st[1] + '" style="font-size:10px">' + x.info.st[0] + '</span>';
-  chips += '<span>' + [0, 1].map(function (i) { return d[i] == null ? '' : MAS[i] + '일선 ' + (d[i] >= 0 ? '위' : '아래'); }).filter(String).join(' · ') + '</span>';
+  chips += '<span>' + [0, 1].map(function (i) { return d[i] == null ? '' : MAS[i] + '일선 ' + (d[i] <= 0 ? '위' : '아래'); }).filter(String).join(' · ') + '</span>';
   x.info.sig.forEach(function (sg) {
     chips += '<span style="color:' + (sg.k === 'g' ? '#30cc5a' : '#f63538') + ';border-color:' + (sg.k === 'g' ? 'rgba(48,204,90,.45)' : 'rgba(246,53,56,.45)') + '">' + (sg.k === 'g' ? 'GOLDEN' : 'DEAD') + ' 20/60 · ' + sg.day + '</span>';
   });
@@ -627,10 +627,10 @@ function openMA(code) {
   $('mRows').innerHTML = MAS.map(function (n, i) {
     var m = maAt(series, last, n);
     if (!m) return '<div class="mr"><span class="k"><i style="background:' + MCOL2[n] + '"></i>' + n + '일선</span><span class="v">–</span><span></span><span class="d" style="color:var(--fg3)">–</span></div><div class="msub">상장 후 거래일이 ' + n + '일보다 적어요</div>';
-    var v = (x.price / m - 1) * 100, c = v >= 0 ? '#30cc5a' : '#f63538', w = Math.min(Math.abs(v), 80) / 80 * 50;
+    var v = (m / x.price - 1) * 100, c = v <= 0 ? '#30cc5a' : '#f63538', w = Math.min(Math.abs(v), 80) / 80 * 50;
     var diff = x.price - m, unit = x.mkt === 'US' ? '$' : '원';
     var dtxt = x.mkt === 'US' ? (diff > 0 ? '+' : '') + diff.toFixed(2) + '$' : (diff > 0 ? '+' : '') + Math.round(diff).toLocaleString('ko-KR') + '원';
-    var sub = v >= 0 ? '이평선보다 위 · ' + ((1 - m / x.price) * 100).toFixed(1) + '% 내려오면 닿음' : '이평선까지 ' + ((m / x.price - 1) * 100).toFixed(1) + '% 올라야 닿음';
+    var sub = v <= 0 ? '현재가가 이평선 위 · ' + Math.abs(v).toFixed(1) + '% 내려오면 닿음' : '현재가가 이평선 아래 · ' + v.toFixed(1) + '% 올라야 닿음';
     return '<div class="mr"><span class="k"><i style="background:' + MCOL2[n] + '"></i>' + n + '일선</span><span class="v">' + px(x.mkt, m) + '</span>' +
       '<span class="g"><b style="' + (v >= 0 ? 'left:50%' : 'right:50%') + ';width:' + w + '%;background:' + c + '"></b></span><span class="d" style="color:' + c + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '%</span></div>' +
       '<div class="msub">현재가와 차이 ' + dtxt + ' · ' + sub + '</div>';
