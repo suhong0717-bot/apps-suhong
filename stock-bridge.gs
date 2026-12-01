@@ -71,7 +71,9 @@ function call(path, input, extraHeaders) {
     if (code === 401) { forceNew = true; continue; } // 토큰 만료 → 재발급 후 재시도
     if (code === 429) { Utilities.sleep(600); continue; } // 한도 초과 → 쉬었다가
     var j = JSON.parse(res.getContentText() || '{}'), hd = res.getHeaders() || {};
-    if (!forceNew && /token|토큰/i.test(String(j.rsp_msg || j.error_description || '')) && !/완료/.test(String(j.rsp_msg || ''))) { forceNew = true; continue; } // "유효하지 않은 token" → 새로 받아서 다시
+    // 진짜 토큰 오류일 때만 새로 발급 (예: "유효하지 않은 token", "토큰이 만료"). "토큰정보에 발급된 계좌정보…" 같은 계좌 오류는 제외
+    var m = String(j.rsp_msg || j.error_description || '');
+    if (!forceNew && /유효하지\s*않은\s*(token|토큰)|(token|토큰).{0,6}(만료|expired)|invalid.?token/i.test(m)) { forceNew = true; continue; }
     Object.keys(hd).forEach(function (k) { var l = k.toLowerCase(); if (l === 'cts' || l === 'cts_flag') j['_' + l] = hd[k]; });
     return j;
   }
