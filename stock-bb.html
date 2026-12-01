@@ -594,7 +594,8 @@ $('holdList').addEventListener('click', function (e) { var t = e.target.closest(
 
 render();
 if (cfg) refresh();
-window.addEventListener('resize', function () { if (cfg) render(); });
+// 키보드가 올라오면 화면 크기가 바뀜 → 설정 화면이 열려 있을 땐 다시 그리지 않음 (튕김 방지)
+window.addEventListener('resize', function () { if (cfg && !$('main').hidden) drawHeat(lastRows, lastTot); });
 
 function toggleVersionPopup(e) {
   e.stopPropagation();
