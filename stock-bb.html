@@ -91,6 +91,11 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sheet h3{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:var(--accent);display:flex;justify-content:space-between}
 .sheet h3 button{background:none;border:0;color:var(--fg3);font-size:18px;cursor:pointer;line-height:1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.achips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.achips::-webkit-scrollbar{display:none}
+.achips button{flex:none;background:var(--bg2);border:1px solid var(--border);color:var(--fg3);font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
+.achips button small{font-family:'IBM Plex Sans KR',sans-serif;font-size:9px}
+.achips button.on{border-color:var(--accent);color:var(--accent);background:rgba(255,107,0,.08)}
 /* 이평선 */
 .mseg{display:grid;grid-template-columns:1fr 1fr;margin-left:auto;border:1px solid var(--border)}
 .mseg button{background:none;border:0;color:var(--fg3);font-family:'IBM Plex Mono',monospace;font-size:10px;padding:3px 10px;cursor:pointer}
@@ -170,6 +175,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 
   <div id="main" hidden>
     <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="achips" id="achips" hidden></div>
       <div class="sum">
         <div class="s"><span class="lbl">총 평가 (원화 환산)</span><b id="sTot">–</b><span class="lbl" id="sDay"></span></div>
         <div class="s"><span class="lbl">총 손익</span><b id="sPnl">–</b><span class="lbl" id="sPnlPct"></span></div>
@@ -245,6 +251,19 @@ var K_CFG = 'stock-cfg-v1', K_WATCH = 'stock-watch-v1', K_CACHE = 'stock-cache-v
 function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 var hAlert = lsGet(K_HALERT, {}), lastRows = [], lastTot = 0;
+var acctSel = lsGet('stock-acct-filter', []); // 비어 있으면 전체
+var ACCT_KIND = { '202-01': 'CMA', '202-02': '종합매매', '202-03': '연금저축', '202-04': '연금저축', '206-01': 'CMA', '206-02': 'ISA' };
+function acctKind(a) { return ACCT_KIND[a] || ''; }
+function renderChips(d) {
+  var list = [];
+  (d.holdings || []).forEach(function (h) { if (h.acct && list.indexOf(h.acct) < 0) list.push(h.acct); });
+  list.sort();
+  acctSel = acctSel.filter(function (a) { return list.indexOf(a) >= 0; });
+  var el = $('achips');
+  el.hidden = list.length < 2;
+  el.innerHTML = '<button data-a="" class="' + (acctSel.length ? '' : 'on') + '">전체<small>' + list.length + '개 계좌</small></button>' +
+    list.map(function (a) { var k = acctKind(a); return '<button data-a="' + esc(a) + '" class="' + (acctSel.indexOf(a) >= 0 ? 'on' : '') + '">' + esc(a) + '<small>' + (k || '&nbsp;') + '</small></button>'; }).join('');
+}
 var cfg = lsGet(K_CFG, null), watch = lsGet(K_WATCH, []), cache = lsGet(K_CACHE, null);
 
 function $(id) { return document.getElementById(id); }
@@ -265,7 +284,7 @@ function pct(n) { return (n > 0 ? '+' : '') + n.toFixed(2) + '%'; }
 /* ── 데이터 가공 ── */
 function build(d) {
   var fx = d.fx || 0, map = {};
-  (d.holdings || []).forEach(function (h) { // 여러 계좌의 같은 종목 합치기
+  (d.holdings || []).filter(function (h) { return !acctSel.length || acctSel.indexOf(h.acct) >= 0; }).forEach(function (h) { // 선택 계좌만 · 같은 종목 합치기
     var m = map[h.code];
     if (!m) m = map[h.code] = { mkt: h.mkt, code: h.code, name: h.name, qty: 0, cost: 0, accts: [] };
     m.qty += h.qty; m.cost += h.qty * h.avg; m.accts.push({ acct: h.acct, qty: h.qty, avg: h.avg });
@@ -287,6 +306,7 @@ function render() {
   if (!cfg) { showSetup(false); return; }
   $('setupCard').hidden = true; $('main').hidden = false;
   var d = cache || { holdings: [], quotes: {} };
+  renderChips(d);
   var rows = build(d);
   var tot = 0, cost = 0, day = 0;
   rows.forEach(function (r) { tot += r.val; cost += r.cost; day += r.day; });
@@ -544,6 +564,14 @@ $('maBody').addEventListener('click', function (e) {
   var th = e.target.closest('th[data-n]');
   if (th) { var n = Number(th.dataset.n); if (maView.key === n) maView.dir *= -1; else { maView.key = n; maView.dir = 1; } lsSet('stock-ma-view', maView); render(); return; }
   var c = e.target.closest('[data-code]'); if (c) openDetail(c.dataset.code);
+});
+
+$('achips').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var a = b.dataset.a;
+  if (!a) acctSel = [];
+  else { var i = acctSel.indexOf(a); if (i >= 0) acctSel.splice(i, 1); else acctSel.push(a); }
+  lsSet('stock-acct-filter', acctSel); render();
 });
 
 /* ── 종목 상세 (맵 칸 · 보유 목록 둘 다) ── */
