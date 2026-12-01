@@ -24,7 +24,7 @@ function doGet(e) {
     return out({ ok: false, error: 'pass' });
   }
   try {
-    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 3 });
+    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 4 });
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     var watch = (p.w || '').split(',').map(function (s) { return s.trim(); }).filter(String);
     return out(portfolio(watch));
@@ -54,22 +54,36 @@ function token(force) {
 }
 
 var lastCall = 0;
-function call(path, input) {
+function call(path, input, extraHeaders) {
   for (var attempt = 0; attempt < 3; attempt++) {
     var wait = 230 - (Date.now() - lastCall); // 초당 5회 한도
     if (wait > 0) Utilities.sleep(wait);
     lastCall = Date.now();
     var res = UrlFetchApp.fetch(BASE + path, {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: { Authorization: 'Bearer ' + token(attempt > 0 && res && res.getResponseCode() === 401) },
+      headers: Object.assign({ Authorization: 'Bearer ' + token(attempt > 0 && res && res.getResponseCode() === 401) }, extraHeaders || {}),
       payload: JSON.stringify({ Input_0: input || {} })
     });
     var code = res.getResponseCode();
     if (code === 401) continue;                 // 토큰 만료 → 재발급 후 재시도
     if (code === 429) { Utilities.sleep(600); continue; } // 한도 초과 → 쉬었다가
-    return JSON.parse(res.getContentText() || '{}');
+    var j = JSON.parse(res.getContentText() || '{}'), hd = res.getHeaders() || {};
+    Object.keys(hd).forEach(function (k) { var l = k.toLowerCase(); if (l === 'cts' || l === 'cts_flag') j['_' + l] = hd[k]; });
+    return j;
   }
   return { rsp_msg: '호출 실패: ' + path };
+}
+/* 연속조회: 응답 헤더 cts_flag=Y 이면 cts·cts_flag 를 다음 요청 헤더에 실어 다음 페이지 (최대 10쪽) */
+function callAll(path, input) {
+  var first = call(path, input), list = arr(first.Output_1), r = first, prev = null;
+  for (var page = 1; page < 10 && r._cts_flag === 'Y' && r._cts && r._cts !== prev; page++) {
+    prev = r._cts;
+    r = call(path, input, { cts: r._cts, cts_flag: 'Y' });
+    list = list.concat(arr(r.Output_1));
+  }
+  first.Output_1 = list;
+  first._pages = page;
+  return first;
 }
 
 function num(v) { var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
@@ -79,24 +93,27 @@ function isKr(code) { return /^[0-9][0-9A-Z]{5}$/.test(code); }
 function portfolio(watch) {
   var errors = [], holdings = [];
   var acc = call('/n2/acctinfo', {});
-  var accts = arr(acc.Output_0).filter(function (a) { return a.acct_no; }); // 모든 계좌 (CMA·종합·연금·ISA)
+  // 01=일반 · 02=주문대리인 (03=모의투자는 제외). 연금저축·ISA는 나무 PLUG 계좌 목록에 나오지 않음
+  var accts = arr(acc.Output_0).filter(function (a) { return a.acct_type === '01' || a.acct_type === '02'; });
   var acctInfo = [];
   if (!accts.length) errors.push('계좌 목록 없음: ' + (acc.rsp_msg || ''));
 
   accts.forEach(function (a) {
     var no = String(a.acct_no).replace(/[^0-9]/g, ''), tail = no.slice(0, 3) + '-' + no.slice(3, 5); // 앞 5자리 (예: 202-01)
     var nKr = 0, nUs = 0;
-    var kr = call('/krstock/inquiry/v1/balance', { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'UNT', aly_qut_cd: '2' });
+    var kr = callAll('/krstock/inquiry/v1/balance', { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'UNT', aly_qut_cd: '2' });
     arr(kr.Output_1).forEach(function (h) {
       var q = num(h.itg_bnc_qty); if (!q) return;
       nKr++; holdings.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q, avg: num(h.phs_pr), acct: tail });
     });
-    var gb = call('/gbstock/inquiry/v1/balance', { act_no: a.acct_no, qut_iqr_dit_cd: '9', fc_sec_trd_nat_cd: '200', cur_cd: 'USD', xns_dit_cd: '0' });
+    var gb = callAll('/gbstock/inquiry/v1/balance', { act_no: a.acct_no, qut_iqr_dit_cd: '9', fc_sec_trd_nat_cd: '200', cur_cd: 'USD', xns_dit_cd: '0' });
     arr(gb.Output_1).forEach(function (h) {
       var q = num(h.cns_bse_bnc_qty); if (!q) return;
       nUs++; holdings.push({ mkt: 'US', code: String(h.iem_cd).trim(), name: h.iem_nm, qty: q, avg: num(h.fc_avg_phs_pr || h.fc_phs_uit_pr), acct: tail });
     });
-    acctInfo.push({ acct: tail, type: a.acct_type, kr: nKr, us: nUs, krMsg: kr.rsp_msg, usMsg: gb.rsp_msg, krSum: kr.Output_0, usSum: gb.Output_0 });
+    var ks = kr.Output_0 || {}, us = gb.Output_0 || {};
+    acctInfo.push({ acct: tail, type: a.acct_type, kr: nKr, us: nUs, pages: [kr._pages, gb._pages], krMsg: kr.rsp_msg, usMsg: gb.rsp_msg,
+      cashKr: num(ks.dca), cashUs: num(us.fc_dca), totKr: num(ks.tot_aet_amt), totUs: num(us.tot_aet_amt), evalKr: num(ks.tot_eal_amt), evalUsKrw: num(us.eal_amt_sum) });
   });
 
   // 시세: 보유 + 관심 종목 (중복 제거)
@@ -128,7 +145,7 @@ function portfolio(watch) {
     try { var h = history(c); if (h.c.length) hist[c] = h; else errors.push(c + ': 일별 시세 없음'); }
     catch (e) { errors.push(c + ' 일별: ' + e.message); }
   });
-  return { ok: true, v: 3, accts: acctInfo, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
+  return { ok: true, v: 4, accts: acctInfo, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
 }
 
 /* ── 일별 종가 (이평선 계산용) ──
