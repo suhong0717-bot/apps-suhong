@@ -57,19 +57,21 @@ function token(force) {
 
 var lastCall = 0;
 function call(path, input, extraHeaders) {
+  var forceNew = false;
   for (var attempt = 0; attempt < 3; attempt++) {
     var wait = 230 - (Date.now() - lastCall); // 초당 5회 한도
     if (wait > 0) Utilities.sleep(wait);
     lastCall = Date.now();
     var res = UrlFetchApp.fetch(BASE + path, {
       method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-      headers: Object.assign({ Authorization: 'Bearer ' + token(attempt > 0 && res && res.getResponseCode() === 401) }, extraHeaders || {}),
+      headers: Object.assign({ Authorization: 'Bearer ' + token(forceNew) }, extraHeaders || {}),
       payload: JSON.stringify({ Input_0: input || {} })
     });
     var code = res.getResponseCode();
-    if (code === 401) continue;                 // 토큰 만료 → 재발급 후 재시도
+    if (code === 401) { forceNew = true; continue; } // 토큰 만료 → 재발급 후 재시도
     if (code === 429) { Utilities.sleep(600); continue; } // 한도 초과 → 쉬었다가
     var j = JSON.parse(res.getContentText() || '{}'), hd = res.getHeaders() || {};
+    if (!forceNew && /token|토큰/i.test(String(j.rsp_msg || j.error_description || '')) && !/완료/.test(String(j.rsp_msg || ''))) { forceNew = true; continue; } // "유효하지 않은 token" → 새로 받아서 다시
     Object.keys(hd).forEach(function (k) { var l = k.toLowerCase(); if (l === 'cts' || l === 'cts_flag') j['_' + l] = hd[k]; });
     return j;
   }
