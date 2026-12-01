@@ -177,7 +177,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div style="display:flex;flex-direction:column;gap:12px">
       <div class="achips" id="achips" hidden></div>
       <div class="sum">
-        <div class="s"><span class="lbl">총 평가 (원화 환산)</span><b id="sTot">–</b><span class="lbl" id="sDay"></span></div>
+        <div class="s"><span class="lbl">총 평가 (주식 + 현금)</span><b id="sTot">–</b><span class="lbl" id="sCash"></span><span class="lbl" id="sDay"></span></div>
         <div class="s"><span class="lbl">총 손익</span><b id="sPnl">–</b><span class="lbl" id="sPnlPct"></span></div>
       </div>
       <div class="upd"><span id="updTxt">불러오는 중…</span><button class="refresh" id="refreshBtn">↻ 새로고침</button></div>
@@ -311,7 +311,14 @@ function render() {
   var tot = 0, cost = 0, day = 0;
   rows.forEach(function (r) { tot += r.val; cost += r.cost; day += r.day; });
   var pnl = tot - cost;
-  $('sTot').textContent = rows.length ? won(tot) + '원' : '–';
+  // 예수금: 다리 v5 이상에서 계좌별 원화·달러 현금이 옴 (선택한 계좌만)
+  var cash = 0;
+  (d.accts || []).forEach(function (a) {
+    if (acctSel.length && acctSel.indexOf(a.acct) < 0) return;
+    cash += (a.cashKr || 0) + (a.cashUs || 0) * (d.fx || 0);
+  });
+  $('sTot').textContent = rows.length || cash ? won(tot + cash) + '원' : '–';
+  $('sCash').textContent = d.accts ? '주식 ' + won(tot) + ' · 현금 ' + won(cash) : '';
   $('sDay').innerHTML = rows.length ? '<span class="' + cls(day) + '">오늘 ' + signed(day, won) + ' · ' + pct(tot - day ? day / (tot - day) * 100 : 0) + '</span>' : '';
   $('sPnl').innerHTML = rows.length ? '<span class="' + cls(pnl) + '">' + signed(pnl, won) + '</span>' : '–';
   $('sPnlPct').innerHTML = rows.length ? '<span class="' + cls(pnl) + '">' + pct(cost ? pnl / cost * 100 : 0) + '</span>' : '';

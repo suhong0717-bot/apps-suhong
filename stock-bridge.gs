@@ -7,6 +7,7 @@
  *       NH_APP_KEY     : 나무 PLUG 앱키
  *       NH_APP_SECRET  : 나무 PLUG 앱시크릿
  *       BRIDGE_PASS    : 앱과 맞출 비밀코드 (아무 문자열, 예: 영문+숫자 12자리)
+ *       EXTRA_ACCTS    : (선택) 계좌 목록에 안 나오는 계좌번호를 쉼표로 (예: 연금저축·ISA 전체 번호)
  *  3) 오른쪽 위 "배포" → "새 배포" → 유형 "웹 앱"
  *       실행 사용자: 나 / 액세스 권한: 모든 사용자 → 배포 → 권한 허용
  *  4) 나온 웹 앱 URL(…/exec)을 앱 설정에 붙여넣기
@@ -24,8 +25,9 @@ function doGet(e) {
     return out({ ok: false, error: 'pass' });
   }
   try {
-    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 4 });
+    if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 5 });
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
+    if (p.action === 'raw') return out(rawCall(p.path, p['in'])); // 진단용: 조회 API만
     var watch = (p.w || '').split(',').map(function (s) { return s.trim(); }).filter(String);
     return out(portfolio(watch));
   } catch (err) {
@@ -86,6 +88,14 @@ function callAll(path, input) {
   return first;
 }
 
+function ok(r) { return arr(r.Output_1).length > 0 || String(r.rsp_cd || '') === '00000' || /완료/.test(r.rsp_msg || ''); }
+/* 진단용: 조회(inquiry·quote) API와 계좌 목록만 호출 가능. 주문 API는 막아 둠 */
+function rawCall(path, input) {
+  path = String(path || '');
+  if (!(path === '/n2/acctinfo' || /^\/[a-z0-9]+\/(inquiry|quote)\/[A-Za-z0-9\/]+$/.test(path)) || /order/i.test(path)) return { ok: false, error: '허용되지 않은 경로' };
+  var inp = {}; try { inp = JSON.parse(input || '{}'); } catch (e) { return { ok: false, error: 'in 은 JSON 이어야 해요' }; }
+  return { ok: true, path: path, res: call(path, inp) };
+}
 function num(v) { var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
 function arr(v) { return v == null ? [] : (Array.isArray(v) ? v : [v]); }
 function isKr(code) { return /^[0-9][0-9A-Z]{5}$/.test(code); }
@@ -95,13 +105,23 @@ function portfolio(watch) {
   var acc = call('/n2/acctinfo', {});
   // 01=일반 · 02=주문대리인 (03=모의투자는 제외). 연금저축·ISA는 나무 PLUG 계좌 목록에 나오지 않음
   var accts = arr(acc.Output_0).filter(function (a) { return a.acct_type === '01' || a.acct_type === '02'; });
-  var acctInfo = [];
+  var acctInfo = [], have = {};
   if (!accts.length) errors.push('계좌 목록 없음: ' + (acc.rsp_msg || ''));
+  accts.forEach(function (a) { have[String(a.acct_no).replace(/[^0-9]/g, '')] = 1; });
+  // 목록에 없는 계좌(연금저축·ISA 등)도 직접 시도
+  String(PropertiesService.getScriptProperties().getProperty('EXTRA_ACCTS') || '').split(',').forEach(function (x) {
+    x = x.replace(/[^0-9]/g, '');
+    if (x && !have[x]) { accts.push({ acct_no: x, acct_type: 'extra' }); have[x] = 1; }
+  });
 
   accts.forEach(function (a) {
     var no = String(a.acct_no).replace(/[^0-9]/g, ''), tail = no.slice(0, 3) + '-' + no.slice(3, 5); // 앞 5자리 (예: 202-01)
     var nKr = 0, nUs = 0;
     var kr = callAll('/krstock/inquiry/v1/balance', { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'UNT', aly_qut_cd: '2' });
+    if (!ok(kr)) { // 통합 조회가 안 되면 KRX 기준으로 한 번 더
+      var kr2 = callAll('/krstock/inquiry/v1/balance', { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'KRX', aly_qut_cd: '2' });
+      if (ok(kr2)) kr = kr2;
+    }
     arr(kr.Output_1).forEach(function (h) {
       var q = num(h.itg_bnc_qty); if (!q) return;
       nKr++; holdings.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q, avg: num(h.phs_pr), acct: tail });
@@ -113,7 +133,7 @@ function portfolio(watch) {
     });
     var ks = kr.Output_0 || {}, us = gb.Output_0 || {};
     acctInfo.push({ acct: tail, type: a.acct_type, kr: nKr, us: nUs, pages: [kr._pages, gb._pages], krMsg: kr.rsp_msg, usMsg: gb.rsp_msg,
-      cashKr: num(ks.dca), cashUs: num(us.fc_dca), totKr: num(ks.tot_aet_amt), totUs: num(us.tot_aet_amt), evalKr: num(ks.tot_eal_amt), evalUsKrw: num(us.eal_amt_sum) });
+      krCd: kr.rsp_cd, usCd: gb.rsp_cd, cashKr: num(ks.dca), cashUs: num(us.fc_dca), totKr: num(ks.tot_aet_amt), totUs: num(us.tot_aet_amt), evalKr: num(ks.tot_eal_amt), evalUsKrw: num(us.eal_amt_sum) });
   });
 
   // 시세: 보유 + 관심 종목 (중복 제거)
@@ -145,7 +165,7 @@ function portfolio(watch) {
     try { var h = history(c); if (h.c.length) hist[c] = h; else errors.push(c + ': 일별 시세 없음'); }
     catch (e) { errors.push(c + ' 일별: ' + e.message); }
   });
-  return { ok: true, v: 4, accts: acctInfo, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
+  return { ok: true, v: 5, accts: acctInfo, ts: new Date().toISOString(), fx: fx, holdings: holdings, quotes: quotes, hist: hist, errors: errors };
 }
 
 /* ── 일별 종가 (이평선 계산용) ──
