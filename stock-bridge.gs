@@ -155,7 +155,8 @@ function portfolio(watch) {
       var r2 = call('/gbstock/quote/v1/current', { iem_cd: c });
       var o2 = r2.Output_0 || {};
       if (o2.trdprc) {
-        quotes[c] = { mkt: 'US', name: o2.iem_nm, price: num(o2.trdprc), prev: num(o2.hst_trdprc) };
+        quotes[c] = { mkt: 'US', name: o2.iem_nm, price: num(o2.trdprc), prev: num(o2.hst_trdprc),
+          base: num(o2.base_prc), rclose: num(o2.r_base_prc), sess: o2.marketperiod_cls || '', qt: String(o2.date || '') + ' ' + String(o2.time || '') }; // 정규장 종가·장 구분 (프리·애프터 구분용)
         if (!fx && num(o2.currency_prc)) fx = num(o2.currency_prc);
       } else errors.push(c + ': ' + (r2.rsp_msg || '시세 없음'));
     }

@@ -91,6 +91,10 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sheet h3{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:var(--accent);display:flex;justify-content:space-between}
 .sheet h3 button{background:none;border:0;color:var(--fg3);font-size:18px;cursor:pointer;line-height:1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.useg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border)}
+.useg button{background:none;border:0;color:var(--fg3);font-family:'IBM Plex Sans KR',sans-serif;font-size:11px;padding:4px 8px;cursor:pointer}
+.useg button.on{color:var(--accent);background:var(--bg3)}
+.sess{font-size:11px;color:var(--fg2);background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--blue);padding:7px 10px;line-height:1.5}
 .mt tr[data-code]{cursor:pointer}
 .mr{display:grid;grid-template-columns:62px 70px 1fr 54px;align-items:center;gap:8px;padding:8px 0 2px;font-family:'IBM Plex Mono',monospace;font-size:12px}
 .mr .k{display:flex;align-items:center;gap:5px;color:var(--fg2)} .mr .k i{width:8px;height:8px;border-radius:50%;display:inline-block}
@@ -196,7 +200,8 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
         <div class="s"><span class="lbl" id="sTotL">총 평가 (주식 + 현금)</span><b id="sTot">–</b><span class="lbl" id="sCash"></span><span class="lbl" id="sDay"></span></div>
         <div class="s"><span class="lbl" id="sPnlL">총 손익</span><b id="sPnl">–</b><span class="lbl" id="sPnlPct"></span></div>
       </div>
-      <div class="upd"><span id="updTxt">불러오는 중…</span><button class="refresh" id="refreshBtn">↻ 새로고침</button></div>
+      <div class="upd"><span id="updTxt">불러오는 중…</span><span style="display:flex;gap:6px;align-items:center"><span class="useg" id="useg"><button data-m="reg">정규장</button><button data-m="ext">시간외</button></span><button class="refresh" id="refreshBtn">↻ 새로고침</button></span></div>
+      <div class="sess" id="sessTxt" hidden></div>
       <div class="err" id="errBox" hidden></div>
 
       <div class="card">
@@ -283,6 +288,39 @@ var hAlert = lsGet(K_HALERT, {}), lastRows = [], lastTot = 0, heatRows = [], hea
 var acctSel = lsGet('stock-acct-filter', []); // 비어 있으면 전체
 var ACCT_KIND = { '202-01': 'CMA', '202-02': '종합매매', '202-03': '연금저축', '202-04': '연금저축', '206-01': 'CMA', '206-02': 'ISA' };
 function acctKind(a) { return ACCT_KIND[a] || ''; }
+/* ── 미국 정규장 / 시간외 ── */
+var usMode = lsGet('stock-us-mode', 'reg');
+function etSession(ts) { // 뉴욕 시간 기준: pre 04:00~09:30 · reg 09:30~16:00 · after 16:00~20:00 · night 그 외 · wknd 주말
+  var t = ts ? new Date(ts) : new Date();
+  var p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(t);
+  var g = {}; p.forEach(function (x) { g[x.type] = x.value; });
+  if (g.weekday === 'Sat' || g.weekday === 'Sun') return 'wknd';
+  var m = (Number(g.hour) % 24) * 60 + Number(g.minute);
+  if (m >= 240 && m < 570) return 'pre';
+  if (m >= 570 && m < 960) return 'reg';
+  if (m >= 960 && m < 1200) return 'after';
+  return m < 240 ? 'night-am' : 'night-pm';
+}
+var SESS_NAME = { pre: '프리마켓', reg: '정규장', after: '애프터마켓', 'night-am': '장 마감(새벽)', 'night-pm': '장 마감(밤)', wknd: '주말 휴장' };
+function withMode(d) {
+  if (!d || !d.quotes) return d;
+  var sess = etSession(d.ts), q2 = {}, hist = d.hist || {};
+  Object.keys(d.quotes).forEach(function (c) {
+    var q = d.quotes[c];
+    if (q.mkt !== 'US' || q.rclose === undefined) { q2[c] = q; return; } // 다리 v5 이전: 그대로
+    var o = Object.assign({}, q), lastReg, lastPrev;
+    if (sess === 'after' || sess === 'night-pm' || sess === 'wknd') { lastReg = q.rclose || q.prev; lastPrev = q.base || q.prev; }
+    else if (sess === 'pre' || sess === 'night-am') {
+      lastReg = q.prev; var h = hist[c];
+      lastPrev = h && h.c.length >= 2 ? (Math.abs(h.c[h.c.length - 1] / q.prev - 1) < 0.002 ? h.c[h.c.length - 2] : h.c[h.c.length - 1]) : q.prev;
+    } else { lastReg = q.price; lastPrev = q.prev; }
+    if (usMode === 'reg') { o.price = lastReg; o.prev = lastPrev; }
+    else { o.price = q.price; o.prev = lastReg; o.ext = true; } // 시간외: 정규장 종가 대비 등락
+    q2[c] = o;
+  });
+  return Object.assign({}, d, { quotes: q2, sess: sess });
+}
+
 function renderChips(d) {
   var list = [];
   (d.holdings || []).forEach(function (h) { if (h.acct && list.indexOf(h.acct) < 0) list.push(h.acct); });
@@ -345,11 +383,13 @@ function build(d) {
 function render() {
   if (!cfg) { showSetup(false); return; }
   $('setupCard').hidden = true; $('main').hidden = false;
-  var d = cache || { holdings: [], quotes: {} };
+  var d = withMode(cache || { holdings: [], quotes: {} });
+  renderSess(d);
   renderChips(d);
   if (watchMode()) { renderWatchMode(d); return; }
   $('holdTitle').textContent = '보유 종목'; $('sTotL').textContent = '총 평가 (주식 + 현금)'; $('sPnlL').textContent = '총 손익';
-  $('heatTitle').textContent = '보유 비중 · 오늘 등락'; $('heatSub').textContent = '크기 = 비중';
+  var extOn = usMode === 'ext' && d.sess && d.sess !== 'reg' && Object.keys(d.quotes || {}).some(function (c) { return d.quotes[c].ext; });
+  $('heatTitle').textContent = '보유 비중 · ' + (extOn ? '시간외 등락 (미국)' : '오늘 등락'); $('heatSub').textContent = '크기 = 비중';
   var rows = build(d);
   var tot = 0, cost = 0, day = 0;
   rows.forEach(function (r) { tot += r.val; cost += r.cost; day += r.day; });
@@ -410,6 +450,20 @@ function renderWatchMode(d) {
   renderWatch(d);
   renderMA(d, []);
 }
+
+function renderSess(d) {
+  var hasUs = Object.keys(d.quotes || {}).some(function (c) { return d.quotes[c].mkt === 'US'; });
+  var hasExt = Object.keys(d.quotes || {}).some(function (c) { return d.quotes[c].rclose !== undefined || d.quotes[c].ext; });
+  document.querySelectorAll('#useg button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === usMode); });
+  $('useg').hidden = !hasUs;
+  var el = $('sessTxt'), s = d.sess || etSession(d.ts);
+  if (!hasUs) { el.hidden = true; return; }
+  el.hidden = false;
+  if (!hasExt) { el.textContent = '미국 주식은 지금 ' + SESS_NAME[s] + ' 시간이에요. 정규장/시간외를 나눠 보려면 다리를 새 버전으로 다시 배포해야 해요.'; return; }
+  var msg = { reg: '미국 정규장 진행 중 · 실시간 가격이에요', pre: '미국 프리마켓 시간이에요', after: '미국 애프터마켓 시간이에요', 'night-am': '미국 장 마감 시간이에요', 'night-pm': '미국 장 마감 시간이에요', wknd: '미국 주말 휴장이에요' }[s];
+  el.textContent = msg + (s === 'reg' ? '' : (usMode === 'reg' ? ' → 미국 주식은 마지막 정규장 종가와 그날 등락으로 보여줘요' : ' → 미국 주식은 시간외 가격과 정규장 종가 대비 등락으로 보여줘요'));
+}
+$('useg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; usMode = b.dataset.m; lsSet('stock-us-mode', usMode); render(); });
 
 /* 트리맵: 비중이 큰 순서로 두 덩어리씩 나누기 */
 function drawHeat(rows, tot) {
