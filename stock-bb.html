@@ -333,18 +333,20 @@ function renderChips(d) {
   var list = [];
   (d.holdings || []).forEach(function (h) { if (h.acct && list.indexOf(h.acct) < 0) list.push(h.acct); });
   list.sort();
-  acctSel = acctSel.filter(function (a) { return a === WATCH_KEY || list.indexOf(a) >= 0; });
+  acctSel = acctSel.filter(function (a) { return WKEYS[a] || list.indexOf(a) >= 0; });
   var el = $('achips');
   el.hidden = list.length < 2 && !watch.length;
   el.innerHTML = '<button data-a="" class="' + (acctSel.length ? '' : 'on') + '">전체<small>' + list.length + '개 계좌</small></button>' +
     list.map(function (a) { var k = acctKind(a); return '<button data-a="' + esc(a) + '" class="' + (acctSel.indexOf(a) >= 0 ? 'on' : '') + '">' + esc(a) + '<small>' + (k || '&nbsp;') + '</small></button>'; }).join('') +
-    '<button data-a="' + WATCH_KEY + '" class="w' + (acctSel[0] === WATCH_KEY ? ' on' : '') + '">★ 관심<small>' + watch.length + '종목</small></button>';
+    ['__wUS', '__wKR'].map(function (k) { return '<button data-a="' + k + '" class="w' + (acctSel[0] === k ? ' on' : '') + '">★ ' + WKEYS[k].label + '<small>' + watchOf(WKEYS[k].mkt).length + '종목</small></button>'; }).join('');
 }
-var WATCH_KEY = '__watch';
-function watchMode() { return acctSel[0] === WATCH_KEY; }
+var WKEYS = { __wUS: { mkt: 'US', label: '미관심' }, __wKR: { mkt: 'KR', label: '국관심' } };
+function watchMode() { return !!WKEYS[acctSel[0]]; }
+function watchMkt() { return watchMode() ? WKEYS[acctSel[0]].mkt : null; }
+function watchOf(mkt) { return watch.filter(function (w) { return !mkt || (isKr(w.code) ? 'KR' : 'US') === mkt; }); }
 function buildWatch(d) { // 관심 종목을 보유 종목처럼 (크기는 모두 같게)
   var q = d.quotes || {};
-  return watch.map(function (w) {
+  return watchOf(watchMkt()).map(function (w) {
     var o = q[w.code]; if (!o) return null;
     return { mkt: o.mkt || (isKr(w.code) ? 'KR' : 'US'), code: w.code, name: clean(o.name) || w.code, price: o.price, prev: o.prev,
       dayPct: o.prev ? (o.price / o.prev - 1) * 100 : 0, val: 1, cost: 1, day: 0, qty: 0, w: w };
@@ -449,8 +451,10 @@ function renderWatchMode(d) {
   var rows = buildWatch(d), up = 0, dn = 0, sum = 0;
   rows.forEach(function (r) { sum += r.dayPct; if (r.dayPct > 0) up++; else if (r.dayPct < 0) dn++; });
   $('sTotL').textContent = '관심 종목'; $('sPnlL').textContent = '오늘 등락';
-  $('heatTitle').textContent = '관심 종목 · 오늘 등락'; $('heatSub').textContent = '같은 크기';
-  $('sTot').textContent = watch.length + '종목';
+  var wl = WKEYS[acctSel[0]].label, wn = watchOf(watchMkt()).length;
+  $('sTotL').textContent = wl;
+  $('heatTitle').textContent = wl + ' · 오늘 등락'; $('heatSub').textContent = '같은 크기';
+  $('sTot').textContent = wn + '종목';
   $('sCash').textContent = '보유와 상관없이 지켜보는 종목';
   var avg = rows.length ? sum / rows.length : 0;
   $('sDay').innerHTML = rows.length ? '<span class="' + cls(avg) + '">오늘 평균 ' + pct(avg) + '</span>' : '';
@@ -458,7 +462,7 @@ function renderWatchMode(d) {
   $('sPnlPct').textContent = rows.length ? '오른 종목 · 내린 종목' : '';
   lastRows = []; lastTot = 0;
   drawHeat(rows, rows.length);
-  $('holdTitle').textContent = '관심 종목';
+  $('holdTitle').textContent = wl;
   $('holdCnt').textContent = rows.length + '종목';
   $('holdList').innerHTML = rows.length ? rows.map(function (r) {
     var w = r.w, info = [];
@@ -466,7 +470,7 @@ function renderWatchMode(d) {
     if (w.stop) info.push('손절 ' + px(r.mkt, w.stop) + ' (' + pct((w.stop / r.price - 1) * 100) + ')');
     return '<div class="hrow" data-code="' + esc(r.code) + '"><span class="n"><em>' + esc(r.name) + '</em><span class="mk">' + r.mkt + '</span></span><span class="p">' + px(r.mkt, r.price) + '</span>' +
       '<span class="s2">' + (info.join(' · ') || '목표가·손절가 없음') + '</span><span class="c"><span class="' + cls(r.dayPct) + '">' + pct(r.dayPct) + '</span></span></div>';
-  }).join('') : '<div class="empty">' + (watch.length ? '새로고침하면 관심 종목 시세를 불러와요' : '맨 아래 관심 종목에서 ＋ 추가로 종목을 넣어보세요') + '</div>';
+  }).join('') : '<div class="empty">' + (wn ? '새로고침하면 관심 종목 시세를 불러와요' : '맨 아래 관심 종목에서 ＋ 추가로 종목을 넣어보세요') + '</div>';
   renderWatch(d);
   renderMA(d, []);
 }
@@ -655,7 +659,7 @@ function maInfo(price, h) {
 function renderMA(d, rows) {
   var hist = d.hist || {}, list = [];
   rows.forEach(function (r) { if (hist[r.code]) list.push({ code: r.code, name: r.name, hold: true, mkt: r.mkt, price: r.price, dayPct: r.dayPct, hist: hist[r.code], info: maInfo(r.price, hist[r.code]) }); });
-  watch.forEach(function (w) {
+  watchOf(watchMkt()).forEach(function (w) {
     var q = (d.quotes || {})[w.code];
     if (q && hist[w.code] && !list.some(function (x) { return x.code === w.code; })) list.push({ code: w.code, name: clean(q.name) || w.code, hold: false, mkt: q.mkt, price: q.price, dayPct: q.prev ? (q.price / q.prev - 1) * 100 : 0, hist: hist[w.code], info: maInfo(q.price, hist[w.code]) });
   });
@@ -724,8 +728,8 @@ $('achips').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var a = b.dataset.a;
   if (!a) acctSel = [];
-  else if (a === WATCH_KEY) acctSel = watchMode() ? [] : [WATCH_KEY]; // 관심은 단독으로
-  else { acctSel = acctSel.filter(function (x) { return x !== WATCH_KEY; }); var i = acctSel.indexOf(a); if (i >= 0) acctSel.splice(i, 1); else acctSel.push(a); }
+  else if (WKEYS[a]) acctSel = acctSel[0] === a ? [] : [a]; // 관심은 단독으로
+  else { acctSel = acctSel.filter(function (x) { return !WKEYS[x]; }); var i = acctSel.indexOf(a); if (i >= 0) acctSel.splice(i, 1); else acctSel.push(a); }
   lsSet('stock-acct-filter', acctSel); render();
 });
 
