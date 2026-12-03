@@ -308,12 +308,20 @@ function withMode(d) {
   Object.keys(d.quotes).forEach(function (c) {
     var q = d.quotes[c];
     if (q.mkt !== 'US' || q.rclose === undefined) { q2[c] = q; return; } // 다리 v5 이전: 그대로
-    var o = Object.assign({}, q), lastReg, lastPrev;
-    if (sess === 'after' || sess === 'night-pm' || sess === 'wknd') { lastReg = q.rclose || q.prev; lastPrev = q.base || q.prev; }
-    else if (sess === 'pre' || sess === 'night-am') {
-      lastReg = q.prev; var h = hist[c];
-      lastPrev = h && h.c.length >= 2 ? (Math.abs(h.c[h.c.length - 1] / q.prev - 1) < 0.002 ? h.c[h.c.length - 2] : h.c[h.c.length - 1]) : q.prev;
-    } else { lastReg = q.price; lastPrev = q.prev; }
+    var o = Object.assign({}, q), lastReg, lastPrev, h = hist[c], hc = h && h.c ? h.c : [];
+    // 마지막 정규장 종가 · 그 전날 종가: 나무 필드가 비거나 0이면 일별 종가(hist)로 채움
+    function prevOf(reg) { // 일별 종가에서 reg(=마지막 정규장 종가) 바로 전날 종가
+      if (!hc.length) return 0;
+      var last = hc[hc.length - 1];
+      return reg && Math.abs(last / reg - 1) < 0.002 ? (hc[hc.length - 2] || 0) : last;
+    }
+    if (sess === 'reg') { lastReg = q.price; lastPrev = q.prev || prevOf(0); }
+    else {
+      if (sess === 'after' || sess === 'night-pm' || sess === 'wknd') lastReg = q.rclose || q.prev || hc[hc.length - 1] || q.price;
+      else lastReg = q.prev || hc[hc.length - 1] || q.price; // 프리·새벽: 어제 정규장 종가
+      lastPrev = prevOf(lastReg) || q.base || q.prev || lastReg;
+      if (lastPrev === lastReg && q.base && q.base !== lastReg) lastPrev = q.base;
+    }
     if (usMode === 'reg') { o.price = lastReg; o.prev = lastPrev; }
     else { o.price = q.price; o.prev = lastReg; o.ext = true; } // 시간외: 정규장 종가 대비 등락
     q2[c] = o;
