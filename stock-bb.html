@@ -221,14 +221,10 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
       <div id="alerts" style="display:flex;flex-direction:column;gap:8px"></div>
 
       <div class="card">
-        <div class="hd"><span class="tag">HOLD</span><b id="holdTitle">보유 종목</b><span class="r" id="holdCnt"></span></div>
+        <div class="hd"><span class="tag">HOLD</span><b id="holdTitle">보유 종목</b><span class="r" id="holdCnt"></span><button class="act" id="wAdd" onclick="openWatch()" hidden style="margin-left:10px">＋ 추가</button></div>
         <div id="holdList"></div>
       </div>
 
-      <div class="card">
-        <div class="hd"><span class="tag">WATCH</span><b>관심 종목 · 손절가~목표가</b><button class="act" onclick="openWatch()">＋ 추가</button></div>
-        <div id="watchList"></div>
-      </div>
 
       <div class="foot"><button onclick="showSetup(true)">⚙ 연결 설정</button></div>
     </div>
@@ -246,7 +242,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div id="mChart"></div>
     <div class="lbl">이평선 값 · 이격도</div>
     <div id="mRows"></div>
-    <div class="btns"><button class="btn" id="mToDetail">종목 상세 (보유·알림)</button><button class="btn pri" onclick="closeMA()">닫기</button></div>
+    <div class="btns"><button class="btn" id="mToDetail">종목 상세 (보유·알림)</button><button class="btn" id="mToWatch">손절·목표가 / 삭제</button><button class="btn pri" onclick="closeMA()">닫기</button></div>
   </div>
 </div>
 <div class="sheet" id="dSheet" hidden>
@@ -409,7 +405,7 @@ function render() {
   renderSess(d);
   renderChips(d);
   if (watchMode()) { renderWatchMode(d); return; }
-  $('holdTitle').textContent = '보유 종목'; $('sTotL').textContent = '총 평가 (주식 + 현금)'; $('sPnlL').textContent = '총 손익';
+  $('holdTitle').textContent = '보유 종목'; $('wAdd').hidden = true; $('sTotL').textContent = '총 평가 (주식 + 현금)'; $('sPnlL').textContent = '총 손익';
   var extOn = usMode === 'ext' && d.sess && d.sess !== 'reg' && Object.keys(d.quotes || {}).some(function (c) { return d.quotes[c].ext; });
   $('heatTitle').textContent = '보유 비중 · ' + (extOn ? '시간외 등락 (미국)' : '오늘 등락'); $('heatSub').textContent = '크기 = 비중';
   var rows = build(d);
@@ -462,7 +458,7 @@ function renderWatchMode(d) {
   $('sPnlPct').textContent = rows.length ? '오른 종목 · 내린 종목' : '';
   lastRows = []; lastTot = 0;
   drawHeat(rows, rows.length);
-  $('holdTitle').textContent = wl;
+  $('holdTitle').textContent = wl; $('wAdd').hidden = false;
   $('holdCnt').textContent = rows.length + '종목';
   $('holdList').innerHTML = rows.length ? rows.map(function (r) {
     var w = r.w, info = [];
@@ -533,25 +529,15 @@ function renderWatch(d) {
     if (al.target && r.price >= al.target) alerts.push('🔔 보유 <b>' + esc(r.name) + '</b>이(가) 목표가 <b class="m">' + px(r.mkt, al.target) + '</b>에 도달했어요 (현재 ' + px(r.mkt, r.price) + ')');
     if (al.stop && r.price <= al.stop) alerts.push('⚠️ 보유 <b>' + esc(r.name) + '</b>이(가) 손절가 <b class="m">' + px(r.mkt, al.stop) + '</b> 아래예요 (현재 ' + px(r.mkt, r.price) + ')');
   });
-  $('watchList').innerHTML = watch.length ? watch.map(function (w, i) {
+  watch.forEach(function (w) {
     var o = q[w.code], mkt = isKr(w.code) ? 'KR' : 'US';
     var price = o ? o.price : null, dp = o && o.prev ? (o.price / o.prev - 1) * 100 : 0;
     var hitT = price != null && w.target && price >= w.target, hitS = price != null && w.stop && price <= w.stop;
     if (hitT) alerts.push('🔔 <b>' + esc(clean(o.name) || w.code) + '</b>이(가) 목표가 <b class="m">' + px(mkt, w.target) + '</b>에 도달했어요 (현재 ' + px(mkt, price) + ')');
     if (hitS) alerts.push('⚠️ <b>' + esc(clean(o.name) || w.code) + '</b>이(가) 손절가 <b class="m">' + px(mkt, w.stop) + '</b> 아래예요 (현재 ' + px(mkt, price) + ')');
-    var bar = '';
-    if (price != null && w.stop && w.target && w.target > w.stop) {
-      var pos = Math.max(0, Math.min(1, (price - w.stop) / (w.target - w.stop))) * 100;
-      bar = '<div class="bar"><i style="left:' + pos + '%"></i></div>';
-    }
-    var ends = (w.stop || w.target) ? '<div class="ends"><span class="' + (hitS ? 'hit' : '') + '">' + (w.stop ? '손절 ' + px(mkt, w.stop) + (hitS ? ' ✓' : '') : '') + '</span>' +
-      '<span class="' + (hitT ? 'hit' : '') + '">' + (w.target ? '목표 ' + px(mkt, w.target) + (hitT ? ' ✓' : (price ? ' (' + pct((w.target / price - 1) * 100) + ')' : '')) : '') + '</span></div>' : '';
-    return '<div class="w" data-i="' + i + '"><div class="a"><span>' + esc(o && clean(o.name) || w.code) + ' <span class="mk">' + mkt + '</span></span>' +
-      '<span class="m ' + cls(dp) + '">' + (price != null ? px(mkt, price) + ' ' + pct(dp) : '<span class="flat">새로고침 필요</span>') + '</span></div>' + bar + ends + '</div>';
-  }).join('') : '<div class="empty">＋ 추가로 지켜볼 종목과 목표가·손절가를 넣어보세요</div>';
+  });
   $('alerts').innerHTML = alerts.map(function (a) { return '<div class="card al"><span>' + a + '</span></div>'; }).join('');
 }
-$('watchList').addEventListener('click', function (e) { var w = e.target.closest('.w'); if (w) openWatch(Number(w.dataset.i)); });
 
 /* ── 새로고침 ── */
 var busy = false;
@@ -762,6 +748,7 @@ function openMA(code) {
       '<div class="msub">현재가와 차이 ' + dtxt + ' · ' + sub + '</div>';
   }).join('');
   $('mToDetail').hidden = !x.hold;
+  $('mToWatch').hidden = x.hold || !watch.some(function (w) { return w.code === code; });
   $('dim').hidden = false; $('maSheet').hidden = false;
 }
 function drawMAChart(x) {
@@ -794,6 +781,7 @@ $('mPer').addEventListener('click', function (e) {
   var x = maList.find(function (y) { return y.code === mCode; }); if (x) drawMAChart(x);
 });
 $('mToDetail').onclick = function () { var c = mCode; closeMA(); openDetail(c); };
+$('mToWatch').onclick = function () { var i = watch.findIndex(function (w) { return w.code === mCode; }); closeMA(); if (i >= 0) openWatch(i); };
 
 /* ── 종목 상세 (맵 칸 · 보유 목록 둘 다) ── */
 var dCode = null;
