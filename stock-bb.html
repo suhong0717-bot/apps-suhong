@@ -651,7 +651,7 @@ function scoreTd(v) {
 function renderMA(d, rows) {
   var hist = d.hist || {}, list = [];
   rows.forEach(function (r) { if (hist[r.code]) list.push({ code: r.code, name: r.name, hold: true, mkt: r.mkt, price: r.price, dayPct: r.dayPct, hist: hist[r.code], info: maInfo(r.price, hist[r.code]) }); });
-  watchOf(watchMkt()).forEach(function (w) {
+  (watchMode() ? watchOf(watchMkt()) : []).forEach(function (w) { // 보유 목록에서는 관심 종목을 섞지 않음
     var q = (d.quotes || {})[w.code];
     if (q && hist[w.code] && !list.some(function (x) { return x.code === w.code; })) list.push({ code: w.code, name: clean(q.name) || w.code, hold: false, mkt: q.mkt, price: q.price, dayPct: q.prev ? (q.price / q.prev - 1) * 100 : 0, hist: hist[w.code], info: maInfo(q.price, hist[w.code]) });
   });
