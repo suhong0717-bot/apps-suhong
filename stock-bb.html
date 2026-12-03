@@ -135,6 +135,8 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .ax{display:flex;justify-content:space-between;padding:6px 12px 2px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--fg3)}
 .dr{padding:8px 12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px;cursor:pointer}
 .dn2{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.dn2 .sc{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);border:1px solid rgba(255,107,0,.45);padding:1px 5px;white-space:nowrap}
+.mt td.sc2{font-family:'IBM Plex Mono',monospace}
 .dn2 em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk{position:relative;height:14px;background:linear-gradient(90deg,rgba(48,204,90,.14),rgba(48,204,90,.03) 50%,rgba(246,53,56,.03) 50%,rgba(246,53,56,.14))}
 .trk b{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--accent)}
@@ -642,6 +644,10 @@ function maInfo(price, h) {
   }
   return { dev: dev, st: st, sig: sig, days: h.c.length };
 }
+function scoreTd(v) {
+  var a = v / 25;
+  return '<td class="c sc2" style="background:rgba(255,107,0,' + (v ? (0.12 + a * 0.6).toFixed(2) : 0) + ');color:' + (v ? (a > 0.5 ? '#fff' : 'var(--accent)') : 'var(--fg3)') + '">' + (v || '·') + '</td>';
+}
 function renderMA(d, rows) {
   var hist = d.hist || {}, list = [];
   rows.forEach(function (r) { if (hist[r.code]) list.push({ code: r.code, name: r.name, hold: true, mkt: r.mkt, price: r.price, dayPct: r.dayPct, hist: hist[r.code], info: maInfo(r.price, hist[r.code]) }); });
@@ -656,30 +662,38 @@ function renderMA(d, rows) {
     body.innerHTML = '<div class="empty">' + (d.ts && !d.hist ? '이평선을 보려면 중간 다리(Apps Script)를 새 버전으로 다시 배포해야 해요' : '새로고침하면 일별 시세로 이평선을 계산해요') + '</div>';
     $('sigCard').hidden = true; return;
   }
+  // 이평선 점수: 각 이평선마다 현재가가 가장 많이 위에 있는 상위 5개에 5~1점 (최대 25)
+  list.forEach(function (x) { x.score = 0; });
+  MAS.forEach(function (n, i) {
+    list.filter(function (x) { return x.info.dev[i] != null; })
+      .sort(function (a, b) { return a.info.dev[i] - b.info.dev[i]; })
+      .slice(0, 5).forEach(function (x, k) { x.score += 5 - k; });
+  });
   var ki = MAS.indexOf(maView.key);
   list.sort(function (a, b) {
+    if (maView.key === 'S') return (b.score - a.score) * maView.dir || a.info.dev[1] - b.info.dev[1];
     var x = a.info.dev[ki], y = b.info.dev[ki];
     if (x == null) return 1; if (y == null) return -1;
     return (x - y) * maView.dir;
   });
   function nm(x) { return esc(x.name) + (x.hold ? '' : ' <span class="mk">관심</span>'); }
   if (maView.mode === 'table') {
-    var t = '<div class="mtw"><table class="mt"><tr><th style="text-align:left;padding-left:6px">종목</th>' + MAS.map(function (n) {
+    var t = '<div class="mtw"><table class="mt"><tr><th style="text-align:left;padding-left:6px">종목</th><th data-n="S" class="' + (maView.key === 'S' ? 'on' : '') + '">점수' + (maView.key === 'S' ? (maView.dir > 0 ? ' ▼' : ' ▲') : '') + '</th>' + MAS.map(function (n) {
       return '<th data-n="' + n + '" class="' + (n === maView.key ? 'on' : '') + '">' + n + '일' + (n === maView.key ? (maView.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
     }).join('') + '<th>배열</th></tr>';
     list.forEach(function (x) {
-      t += '<tr data-code="' + esc(x.code) + '"><td class="nm">' + nm(x) + '</td>' + x.info.dev.map(function (v) {
+      t += '<tr data-code="' + esc(x.code) + '"><td class="nm">' + nm(x) + '</td>' + scoreTd(x.score) + x.info.dev.map(function (v) {
         return v == null ? '<td class="c na">–</td>' : '<td class="c" style="background:' + maColor(-v) + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</td>';
       }).join('') + '<td style="background:var(--bg2)"><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></td></tr>';
     });
     body.innerHTML = t + '</table></div><div class="lgd"><span>이평선 아래</span><span class="grad"></span><span>이평선 위</span></div>' +
-      '<div class="mnote">숫자 = 현재가가 몇 % 움직여야 이평선에 닿는지 (나무 기준). + 는 올라야, − 는 내려야 닿아요. 색은 연두 = 현재가가 이평선 위, 빨강 = 아래. 열 제목을 누르면 정렬, 한 번 더 누르면 반대로.</div>';
+      '<div class="mnote">점수 = 이 목록 안에서 이평선별로 현재가가 가장 많이 위에 있는 5종목에 5·4·3·2·1점, 다섯 이평선 합 (최대 25).<br>숫자 = 현재가가 몇 % 움직여야 이평선에 닿는지 (나무 기준). + 는 올라야, − 는 내려야 닿아요. 색은 연두 = 현재가가 이평선 위, 빨강 = 아래. 열 제목을 누르면 정렬, 한 번 더 누르면 반대로.</div>';
   } else {
     var R = 50;
     var h = '<div class="ky">' + MAS.map(function (n, i) { return '<span><i style="background:' + MCOL[i] + '"></i>' + n + '일</span>'; }).join('') + '</div>' +
       '<div class="ax"><span>← 이평선이 아래 (현재가 위)</span><span style="color:var(--accent)">현재가</span><span>이평선이 위 →</span></div>';
     list.forEach(function (x) {
-      h += '<div class="dr" data-code="' + esc(x.code) + '"><div class="dn2"><em>' + nm(x) + '</em><span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></div><div class="trk"><b></b>' +
+      h += '<div class="dr" data-code="' + esc(x.code) + '"><div class="dn2"><em>' + nm(x) + '</em>' + (x.score ? '<span class="sc">' + x.score + '점</span>' : '') + '<span class="st ' + x.info.st[1] + '">' + x.info.st[0] + '</span></div><div class="trk"><b></b>' +
         x.info.dev.map(function (v, i) { return v == null ? '' : '<i style="left:' + (50 + Math.max(-R, Math.min(R, v)) / R * 50) + '%;background:' + MCOL[i] + '"></i>'; }).join('') + '</div></div>';
     });
     body.innerHTML = h + '<div class="ax" style="padding-bottom:8px"><span>-50%</span><span>0</span><span>+50%</span></div>';
@@ -706,7 +720,7 @@ $('maSeg').addEventListener('click', function (e) {
 });
 $('maBody').addEventListener('click', function (e) {
   var th = e.target.closest('th[data-n]');
-  if (th) { var n = Number(th.dataset.n); if (maView.key === n) maView.dir *= -1; else { maView.key = n; maView.dir = 1; } lsSet('stock-ma-view', maView); render(); return; }
+  if (th) { var n = th.dataset.n === 'S' ? 'S' : Number(th.dataset.n); if (maView.key === n) maView.dir *= -1; else { maView.key = n; maView.dir = 1; } lsSet('stock-ma-view', maView); render(); return; }
   var c = e.target.closest('[data-code]'); if (c) openMA(c.dataset.code);
 });
 
