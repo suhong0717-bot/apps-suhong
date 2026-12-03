@@ -351,6 +351,18 @@ function buildWatch(d) { // 관심 종목을 보유 종목처럼 (크기는 모�
   }).filter(Boolean);
 }
 var cfg = lsGet(K_CFG, null), watch = lsGet(K_WATCH, []), cache = lsGet(K_CACHE, null);
+/* 나무 관심그룹(국관심·+S국·가야지) 일괄 추가 — 한 번만, 이미 있는 종목은 건너뜀 */
+(function () {
+  var F = 'stock-watch-import-2612';
+  try { if (localStorage.getItem(F)) return; } catch (e) { return; }
+  ['402340', '005930', '000660', '034020', '034730', '327260', '445680', '035720', '004170',
+   'QLD', '0193W0', '0193T0', '009150', '095610', '353200',
+   '272210', '050890', '006340', 'IONQ', '336260'].forEach(function (c) {
+    if (!watch.some(function (w) { return w.code === c; })) watch.push({ code: c, stop: 0, target: 0 });
+  });
+  lsSet(K_WATCH, watch);
+  try { localStorage.setItem(F, '1'); } catch (e) {}
+})();
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
