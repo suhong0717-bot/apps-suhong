@@ -363,6 +363,18 @@ var cfg = lsGet(K_CFG, null), watch = lsGet(K_WATCH, []), cache = lsGet(K_CACHE,
   lsSet(K_WATCH, watch);
   try { localStorage.setItem(F, '1'); } catch (e) {}
 })();
+/* 나무 미관심 그룹 일괄 추가 — 한 번만. 보유 중이거나 이미 관심에 있는 종목은 건너뜀 */
+(function () {
+  var F = 'stock-watch-import-2612b';
+  try { if (localStorage.getItem(F)) return; } catch (e) { return; }
+  var held = {}; ((cache && cache.holdings) || []).forEach(function (h) { held[h.code] = 1; });
+  ['AAOI', 'SOXS', 'FSLR', 'RKLB', 'LRCX', 'INTC', 'NASA', 'RDW', 'SMCI', 'CRCL',
+   'BMNR', 'META', 'AMZN', 'SKHY', 'COHR', 'ARM', 'AVGO', '0131V0', 'CLS'].forEach(function (c) {
+    if (!held[c] && !watch.some(function (w) { return w.code === c; })) watch.push({ code: c, stop: 0, target: 0 });
+  });
+  lsSet(K_WATCH, watch);
+  try { localStorage.setItem(F, '1'); } catch (e) {}
+})();
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -427,7 +439,7 @@ function render() {
   $('sPnlPct').innerHTML = rows.length ? '<span class="' + cls(pnl) + '">' + pct(cost ? pnl / cost * 100 : 0) + '</span>' : '';
   if (d.ts) {
     var t = new Date(d.ts);
-    $('updTxt').textContent = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' 갱신' + (d.fx ? ' · 환율 ' + d.fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : '');
+    $('updTxt').textContent = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' 갱신' + (d.t && d.t.total ? ' · ' + (d.t.total / 1000).toFixed(1) + '초' : '') + (d.fx ? ' · 환율 ' + d.fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : '');
   }
   lastRows = rows; lastTot = tot;
   drawHeat(rows, tot);
