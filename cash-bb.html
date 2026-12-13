@@ -55,6 +55,14 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sk svg{display:block;width:100%}
 .sk text{font-family:'IBM Plex Sans KR',sans-serif}
 .sk .n{cursor:pointer}
+.tl{position:relative;margin:0 12px 4px;height:74px;touch-action:none}
+.tl svg{display:block;width:100%;height:100%}
+.tl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.tlh{display:flex;align-items:baseline;gap:8px;padding:4px 12px 0;font-size:12px}
+.tlh b{font-family:'IBM Plex Mono',monospace;color:var(--accent);font-size:13px}
+.tlh span{color:var(--fg3);font-size:10px}
+.tlh button{margin-left:auto}
+.dt{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg3);width:30px;flex:none}
 .note{padding:0 12px 12px;font-size:11px;color:var(--fg3);line-height:1.6}
 
 /* ── 내역 ── */
@@ -67,7 +75,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .gh .s{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600}
 .gh .cv{color:var(--fg3);font-size:10px;width:12px;text-align:center}
 .grp.hl{background:rgba(255,107,0,.05)}
-.it{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 30px;border-top:1px dashed var(--border);cursor:pointer}
+.it{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 22px;border-top:1px dashed var(--border);cursor:pointer}
 .it .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .it .m span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it .m small{font-size:10px;color:var(--fg3)}
@@ -145,7 +153,9 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div class="card">
       <div class="hd"><span class="tag">FLOW</span><b>돈의 길</b><span class="r">굵기 = 금액</span></div>
       <div class="sk" id="sk"></div>
-      <div class="note" id="skNote">왼쪽 수입이 가운데로 모여 오른쪽으로 나가요. 오른쪽 칸을 누르면 아래에서 그 항목 내역이 펼쳐져요.</div>
+      <div class="tlh"><b id="tlDay">한 달 전체</b><span id="tlSub"></span><button class="mini" id="tlAll" hidden>전체 보기</button></div>
+      <div class="tl" id="tl"><svg id="tlSvg" viewBox="0 0 340 74" preserveAspectRatio="none"></svg><input type="range" id="tlIn" min="1" max="31" step="1" value="31"></div>
+      <div class="note" id="skNote">아래 날짜 줄을 밀면 그날까지의 흐름만 그려져요. 점은 돈이 들어오고(위) 나간(아래) 날이에요. 오른쪽 칸을 누르면 아래에서 그 항목 내역이 펼쳐져요.</div>
     </div>
     <div class="card">
       <div class="hd"><span class="tag">LIST</span><b>이번 달 내역</b><span class="r" id="lCnt"></span><button class="mini" id="copyBtn" style="margin-left:8px">지난달 복사</button></div>
@@ -185,7 +195,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div class="fld"><label>항목 이름</label><input type="text" id="fName" placeholder="예: 식비"><div class="opts sug" id="fSug"></div></div>
     <div class="row2">
       <div class="fld"><label>금액 (원)</label><input type="tel" inputmode="numeric" id="fAmt" placeholder="예: 1,300,000"></div>
-      <div class="fld"><label>월</label><input type="month" id="fYm"></div>
+      <div class="fld"><label>날짜</label><input type="date" id="fYm"></div>
     </div>
     <span class="hint" id="fAmtHint"></span>
     <div class="fld"><label>누구</label><div class="opts" id="fWho"></div></div>
@@ -254,12 +264,16 @@ function render() {
 }
 
 /* ── A. 흐름도 ── */
+var upto = 31; // 날짜 줄: 이 날까지의 흐름만
+function dayOf(r) { return r.day || 1; }
+function dimOf(ym) { return new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); }
 function renderFlow() {
-  var rows = ofM(cur), ins = rows.filter(function (r) { return r.kind === 'in'; }), outs = rows.filter(function (r) { return r.kind === 'out'; });
+  var all = ofM(cur), dim = dimOf(cur), full = upto >= dim;
+  var rows = full ? all : all.filter(function (r) { return dayOf(r) <= upto; }), ins = rows.filter(function (r) { return r.kind === 'in'; }), outs = rows.filter(function (r) { return r.kind === 'out'; });
   var tin = sum(ins), tout = sum(outs), tsave = sum(outs.filter(function (r) { return r.grp === 'save'; })), net = tin - tout;
   $('mLbl').textContent = cur.replace('-', '.');
   var pv = ofM(addM(cur, -1)), pnet = sum(pv.filter(function (r) { return r.kind === 'in'; })) - sum(pv.filter(function (r) { return r.kind === 'out'; }));
-  $('mSub').textContent = rows.length ? rows.length + '건' + (pv.length ? ' · 지난달 남은 돈 ' + man(pnet, true) : '') : '아직 기록 없음';
+  $('mSub').textContent = all.length ? all.length + '건' + (pv.length ? ' · 지난달 남은 돈 ' + man(pnet, true) : '') : '아직 기록 없음';
   $('sIn').textContent = man(tin);
   $('sInS').textContent = ins.length + '곳에서';
   $('sOut').textContent = man(tout);
@@ -267,8 +281,12 @@ function renderFlow() {
   $('sNet').textContent = man(net, true); $('sNet').className = net >= 0 ? 'ac' : 'rd';
   $('sNetS').textContent = tin ? '수입의 ' + Math.round(net / tin * 100) + '%' : '';
   drawSankey(ins, outs);
+  drawTimeline(all, dim, full);
+  $('tlDay').textContent = full ? '한 달 전체' : (+cur.slice(5)) + '/' + upto + '까지';
+  $('tlSub').textContent = full ? '날짜 줄을 밀어 보세요' : '들어온 ' + man(tin) + ' · 나간 ' + man(tout) + (tout > tin ? ' · 모아둔 돈 ' + man(tout - tin) + ' 씀' : '');
+  $('tlAll').hidden = full;
   renderList(ins, outs);
-  $('copyBtn').hidden = !!rows.length || !ofM(addM(cur, -1)).length;
+  $('copyBtn').hidden = !!all.length || !ofM(addM(cur, -1)).length;
 }
 
 function drawSankey(ins, outs) {
@@ -321,6 +339,28 @@ $('sk').addEventListener('click', function (e) {
   var t = document.querySelector('.grp[data-g="' + g.dataset.g + '"]'); if (t && open[g.dataset.g]) t.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
+function drawTimeline(all, dim, full) {
+  var W = 340, L = 8, R = 8, cy = 36, X = function (d) { return L + (d - 1) / (dim - 1) * (W - L - R); };
+  var byDay = {}; all.forEach(function (r) { var d = Math.min(dayOf(r), dim); (byDay[d] = byDay[d] || { i: 0, o: 0 }); byDay[d][r.kind === 'in' ? 'i' : 'o'] += r.amt; });
+  var mx = 1; Object.keys(byDay).forEach(function (d) { mx = Math.max(mx, byDay[d].i, byDay[d].o); });
+  var cut = full ? dim : upto, s = '';
+  s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + cy + '" y2="' + cy + '" stroke="#252a38" stroke-width="3"/>';
+  s += '<line x1="' + L + '" x2="' + X(cut) + '" y1="' + cy + '" y2="' + cy + '" stroke="#ff6b00" stroke-width="3"/>';
+  for (var d = 1; d <= dim; d++) {
+    var big = d === 1 || d % 5 === 0;
+    if (big) s += '<text x="' + X(d) + '" y="72" text-anchor="middle" font-size="8" fill="' + (d <= cut ? '#a0a8b8' : '#556070') + '" font-family="IBM Plex Mono,monospace">' + d + '</text>';
+    var b = byDay[d]; if (!b) continue;
+    var on = d <= cut;
+    if (b.i) { var h = 4 + 20 * Math.sqrt(b.i / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy - 3 - h) + '" width="5" height="' + h + '" fill="#00c851" opacity="' + (on ? 1 : .3) + '"/>'; }
+    if (b.o) { var h2 = 4 + 20 * Math.sqrt(b.o / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy + 3) + '" width="5" height="' + h2 + '" fill="#ff3d3d" opacity="' + (on ? 1 : .3) + '"/>'; }
+  }
+  if (!full) s += '<line x1="' + X(cut) + '" x2="' + X(cut) + '" y1="4" y2="64" stroke="#ff6b00" stroke-width="1.5"/><circle cx="' + X(cut) + '" cy="' + cy + '" r="5" fill="#ff6b00" stroke="#0f1318" stroke-width="2"/>';
+  $('tlSvg').innerHTML = s;
+  $('tlIn').max = dim; $('tlIn').value = cut;
+}
+$('tlIn').addEventListener('input', function () { upto = +this.value; renderFlow(); });
+$('tlAll').onclick = function () { upto = 31; renderFlow(); };
+
 function renderList(ins, outs) {
   var el = $('list'), n = ins.length + outs.length;
   $('lCnt').textContent = n ? n + '건' : '';
@@ -336,11 +376,11 @@ function renderList(ins, outs) {
   var tin = sum(ins) || 1;
   el.innerHTML = blocks.map(function (b) {
     var t = sum(b.rows), isOpen = b.id === 'in' ? open['in'] !== false : !!open[b.id];
-    var items = isOpen ? b.rows.slice().sort(function (x, y) { return y.amt - x.amt; }).map(function (r) {
-      return '<div class="it" data-id="' + r.id + '"><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
+    var items = isOpen ? b.rows.slice().sort(function (x, y) { return dayOf(x) - dayOf(y) || y.amt - x.amt; }).map(function (r) {
+      return '<div class="it" data-id="' + r.id + '"><span class="dt">' + (r.day ? r.day + '일' : '') + '</span><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
         '<span class="a ' + (r.kind === 'in' ? 'g' : '') + '">' + man(r.amt) + '<small>' + r.amt.toLocaleString('ko-KR') + '원</small></span></div>';
     }).join('') : '';
-    return '<div class="grp' + (isOpen && b.id !== 'in' ? ' hl' : '') + '" data-g="' + b.id + '"><div class="gh" data-tg="' + b.id + '"><i style="background:' + b.c + '"></i><b>' + b.l + '</b><span class="pc">' + (b.id === 'in' ? b.rows.length + '건' : '수입의 ' + Math.round(t / tin * 100) + '%') + '</span><span class="s ' + (b.id === 'in' ? 'g' : '') + '">' + man(t) + '</span><span class="cv">' + (isOpen ? '▾' : '▸') + '</span></div>' + items + '</div>';
+    return '<div class="grp' + (isOpen && b.id !== 'in' ? ' hl' : '') + '" data-g="' + b.id + '"><div class="gh" data-tg="' + b.id + '"><i style="background:' + b.c + '"></i><b>' + b.l + '</b><span class="pc">' + (b.id === 'in' ? b.rows.length + '건' : sum(ins) ? '수입의 ' + Math.round(t / tin * 100) + '%' : '') + '</span><span class="s ' + (b.id === 'in' ? 'g' : '') + '">' + man(t) + '</span><span class="cv">' + (isOpen ? '▾' : '▸') + '</span></div>' + items + '</div>';
   }).join('');
 }
 $('list').addEventListener('click', function (e) {
@@ -355,8 +395,8 @@ function copyPrev() {
   save(); render();
 }
 $('copyBtn').onclick = copyPrev;
-$('mPrev').onclick = function () { cur = addM(cur, -1); open = {}; ST.ym = cur; saveUi(); render(); };
-$('mNext').onclick = function () { cur = addM(cur, 1); open = {}; ST.ym = cur; saveUi(); render(); };
+$('mPrev').onclick = function () { cur = addM(cur, -1); open = {}; upto = 31; ST.ym = cur; saveUi(); render(); };
+$('mNext').onclick = function () { cur = addM(cur, 1); open = {}; upto = 31; ST.ym = cur; saveUi(); render(); };
 $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; ST.tab = tab; saveUi(); render(); window.scrollTo(0, 0); });
 
 /* ── B. 월별 ── */
@@ -470,7 +510,8 @@ function openSheet(id) {
   $('sheetTitle').textContent = r ? '항목 수정' : '새 항목';
   $('fName').value = r ? r.name : '';
   $('fAmt').value = r ? r.amt.toLocaleString('ko-KR') : '';
-  $('fYm').value = r ? r.ym : cur;
+  var td = new Date(); td.setMinutes(td.getMinutes() - td.getTimezoneOffset()); td = td.toISOString().slice(0, 10);
+  $('fYm').value = r ? r.ym + '-' + String(r.day || 1).padStart(2, '0') : (td.slice(0, 7) === cur ? td : cur + '-01');
   $('fMemo').value = r ? r.memo || '' : '';
   f = { kind: r ? r.kind : 'out', grp: r ? r.grp || 'life' : 'life', who: r ? r.who : '공동' };
   var del = $('fDel'); del.hidden = !r; del.textContent = '삭제';
@@ -480,11 +521,11 @@ function openSheet(id) {
 }
 function closeSheet() { $('dim').hidden = true; $('sheet').hidden = true; }
 $('fSave').onclick = function () {
-  var name = $('fName').value.trim(), amt = Number($('fAmt').value.replace(/[^0-9]/g, '')), ym = $('fYm').value;
+  var name = $('fName').value.trim(), amt = Number($('fAmt').value.replace(/[^0-9]/g, '')), dt = $('fYm').value, ym = dt.slice(0, 7);
   if (!name) { $('fErr').textContent = '항목 이름을 넣어 주세요'; return; }
   if (!amt) { $('fErr').textContent = '금액을 넣어 주세요'; return; }
-  if (!ym) { $('fErr').textContent = '월을 골라 주세요'; return; }
-  var rec = { ym: ym, kind: f.kind, grp: f.kind === 'out' ? f.grp : '', name: name, who: f.who, amt: amt, memo: $('fMemo').value.trim() };
+  if (!dt) { $('fErr').textContent = '날짜를 골라 주세요'; return; }
+  var rec = { ym: ym, day: +dt.slice(8, 10), kind: f.kind, grp: f.kind === 'out' ? f.grp : '', name: name, who: f.who, amt: amt, memo: $('fMemo').value.trim() };
   if (editId) Object.assign(data.find(function (x) { return x.id === editId; }), rec);
   else { rec.id = Date.now().toString(36); data.push(rec); }
   save(); closeSheet(); render();
