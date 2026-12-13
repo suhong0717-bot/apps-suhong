@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>부부 자금 흐름</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap">
+<style>
+:root {
+  --bg:#0f1318; --bg2:#141720; --bg3:#1a1f2e; --border:#252a38;
+  --fg:#e8eaf0; --fg2:#a0a8b8; --fg3:#556070;
+  --accent:#ff6b00; --green:#00c851; --red:#ff3d3d; --blue:#58a6ff; --amber:#d4a853; --mint:#3dd6b0;
+  color-scheme: dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);min-height:100vh;padding:47px 0 96px}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+
+/* ── Topbar ── */
+.bb-topbar{position:fixed;top:0;left:0;right:0;height:44px;background:var(--bg2);border-bottom:3px solid var(--accent);display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:9999}
+.bb-home-btn{display:inline-flex;align-items:center;background:rgba(255,107,0,.08);border:1px solid rgba(255,107,0,.3);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:4px 12px;border-radius:20px;letter-spacing:.04em;text-decoration:none}
+.topbar-title{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.12em;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%)}
+.bb-ver-btn{background:var(--bg3);border:1px solid rgba(255,107,0,.3);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;padding:4px 12px;border-radius:20px;cursor:pointer}
+.bb-popup{display:none;position:absolute;right:0;top:38px;background:var(--bg2);border:1px solid var(--border);border-top:2px solid var(--accent);width:240px;z-index:10000;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.bb-popup-title{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--accent);letter-spacing:.08em;padding:8px 12px 6px;border-bottom:1px solid var(--border)}
+
+.wrap{padding:12px 12px 0;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.card{background:var(--bg2);border:1px solid var(--border)}
+.hd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;color:var(--accent);border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.08);padding:2px 7px;letter-spacing:.08em}
+.hd b{font-size:13px;font-weight:600}
+.hd .r{margin-left:auto;font-size:10px;color:var(--fg3);font-family:'IBM Plex Mono',monospace}
+.lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg3);letter-spacing:.06em}
+
+
+/* ── 탭 · 월 이동 ── */
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);background:var(--bg2)}
+.tabs button{background:none;border:0;color:var(--fg3);font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;padding:10px 0;cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,107,0,.06)}
+.mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mnav button{background:var(--bg2);border:1px solid var(--border);color:var(--fg2);font-family:'IBM Plex Mono',monospace;font-size:15px;width:40px;height:36px;cursor:pointer}
+.mnav b{font-family:'IBM Plex Mono',monospace;font-size:17px;letter-spacing:.04em}
+.mnav small{display:block;text-align:center;font-size:10px;color:var(--fg3);font-family:'IBM Plex Sans KR',sans-serif;font-weight:400;margin-top:1px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr)}
+.stats div{padding:10px 12px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:3px;min-width:0}
+.stats div:last-child{border-right:0}
+.stats b{font-family:'IBM Plex Mono',monospace;font-size:16px;white-space:nowrap}
+.stats small{font-size:10px;color:var(--fg3);white-space:nowrap}
+.g{color:var(--green)}.rd{color:var(--red)}.ac{color:var(--accent)}
+
+.sk{padding:10px 8px 6px}
+.sk svg{display:block;width:100%}
+.sk text{font-family:'IBM Plex Sans KR',sans-serif}
+.sk .n{cursor:pointer}
+.note{padding:0 12px 12px;font-size:11px;color:var(--fg3);line-height:1.6}
+
+/* ── 내역 ── */
+.grp{border-bottom:1px solid var(--border)}
+.grp:last-child{border-bottom:0}
+.gh{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer}
+.gh i{width:10px;height:10px;flex:none}
+.gh b{font-size:13px;font-weight:600}
+.gh .pc{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg3)}
+.gh .s{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600}
+.gh .cv{color:var(--fg3);font-size:10px;width:12px;text-align:center}
+.grp.hl{background:rgba(255,107,0,.05)}
+.it{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 30px;border-top:1px dashed var(--border);cursor:pointer}
+.it .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.it .m span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .m small{font-size:10px;color:var(--fg3)}
+.it .a{font-family:'IBM Plex Mono',monospace;font-size:12px;flex:none;text-align:right}
+.it .a small{display:block;font-size:9px;color:var(--fg3)}
+.who{font-size:9px;padding:0 5px;border:1px solid var(--border);color:var(--fg2);margin-left:6px;vertical-align:1px}
+.mini{background:none;border:1px solid rgba(255,107,0,.4);color:var(--accent);font-size:10px;padding:3px 8px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.empty{padding:28px 16px;text-align:center;color:var(--fg3);font-size:12px;line-height:1.8}
+.empty .mini{margin-top:10px;font-size:12px;padding:7px 14px}
+
+/* ── 월별 ── */
+.chips{display:flex;gap:6px;padding:10px 12px 0}
+.chips button{background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:11px;padding:5px 10px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.chips button.on{border-color:var(--accent);color:var(--accent)}
+.rv{padding:8px 6px 4px}
+.rv svg{display:block;width:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;padding:0 12px 12px;font-size:10px;color:var(--fg2)}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:-1px}
+.odd{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px dashed var(--border);font-size:12px}
+.odd:last-child{border-bottom:0}
+.odd span{flex:1;min-width:0}
+.odd small{color:var(--fg3);font-size:10px;display:block}
+.odd b{font-family:'IBM Plex Mono',monospace;font-size:12px}
+
+/* ── FAB + sheet ── */
+.fab{position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--accent);color:#111;border:0;font-family:'IBM Plex Sans KR',sans-serif;font-weight:600;font-size:14px;padding:12px 18px;border-radius:24px;box-shadow:0 6px 18px rgba(0,0,0,.5);cursor:pointer;z-index:100}
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--bg2);border-top:3px solid var(--accent);z-index:201;max-height:92vh;overflow:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet-in{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.sheet h3{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;color:var(--accent);display:flex;justify-content:space-between}
+.sheet h3 button{background:none;border:0;color:var(--fg3);font-size:18px;cursor:pointer;line-height:1}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld label{font-size:10px;color:var(--fg3);font-family:'IBM Plex Mono',monospace;letter-spacing:.06em}
+.fld input{background:var(--bg);border:1px solid var(--border);color:var(--fg);font-family:'IBM Plex Sans KR',sans-serif;font-size:14px;padding:9px 10px;width:100%;min-width:0;border-radius:0}
+.fld input:focus{outline:none;border-color:var(--accent)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{background:var(--bg);border:1px solid var(--border);color:var(--fg2);font-size:12px;padding:6px 10px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.opts button.on{border-color:var(--accent);color:var(--accent);background:rgba(255,107,0,.08)}
+.opts.sug button{font-size:11px;padding:4px 8px;color:var(--fg3)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:13px;padding:8px 0;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.seg button.on[data-v="in"]{color:var(--green);border-color:var(--green);background:rgba(0,200,81,.08)}
+.seg button.on[data-v="out"]{color:var(--red);border-color:var(--red);background:rgba(255,61,61,.08)}
+.hint{font-size:11px;color:var(--fg3);line-height:1.5}
+.btns{display:flex;gap:8px}
+.btn{flex:1;border:1px solid var(--border);background:var(--bg3);color:var(--fg);font-size:14px;padding:11px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
+.btn.del{flex:none;color:var(--red);border-color:rgba(255,61,61,.4);background:none;padding:11px 14px}
+.err{color:var(--red);font-size:11px;min-height:14px}
+</style>
+</head>
+<body>
+
+<div class="bb-topbar">
+  <a href="index.html" class="bb-home-btn">← AI Tool 모음</a>
+  <span class="topbar-title">부부 자금 흐름</span>
+  <div style="position:relative;">
+    <button class="bb-ver-btn" onclick="toggleVersionPopup(event)">v</button>
+    <div id="versionPopup" class="bb-popup"><div class="bb-popup-title">업데이트 내역</div></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="tabs" id="tabs"><button data-t="flow">흐름도</button><button data-t="year">월별</button></div>
+
+  <!-- A: 흐름도 -->
+  <div id="vFlow" style="display:flex;flex-direction:column;gap:12px">
+    <div class="mnav"><button id="mPrev">‹</button><div style="text-align:center"><b id="mLbl"></b><small id="mSub"></small></div><button id="mNext">›</button></div>
+    <div class="card"><div class="stats">
+      <div><span class="lbl">들어온 돈</span><b class="g" id="sIn"></b><small id="sInS"></small></div>
+      <div><span class="lbl">나간 돈</span><b class="rd" id="sOut"></b><small id="sOutS"></small></div>
+      <div><span class="lbl">남은 돈</span><b id="sNet"></b><small id="sNetS"></small></div>
+    </div></div>
+    <div class="card">
+      <div class="hd"><span class="tag">FLOW</span><b>돈의 길</b><span class="r">굵기 = 금액</span></div>
+      <div class="sk" id="sk"></div>
+      <div class="note" id="skNote">왼쪽 수입이 가운데로 모여 오른쪽으로 나가요. 오른쪽 칸을 누르면 아래에서 그 항목 내역이 펼쳐져요.</div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="tag">LIST</span><b>이번 달 내역</b><span class="r" id="lCnt"></span><button class="mini" id="copyBtn" style="margin-left:8px">지난달 복사</button></div>
+      <div id="list"></div>
+    </div>
+  </div>
+
+  <!-- B: 월별 -->
+  <div id="vYear" style="display:none;flex-direction:column;gap:12px">
+    <div class="mnav"><button id="yPrev">‹</button><div style="text-align:center"><b id="yLbl"></b><small>막대를 누르면 그 달 흐름도로 가요</small></div><button id="yNext">›</button></div>
+    <div class="card"><div class="stats">
+      <div><span class="lbl">월평균 수입</span><b class="g" id="aIn"></b><small id="aN"></small></div>
+      <div><span class="lbl">월평균 지출</span><b class="rd" id="aOut"></b><small>저축·투자 포함</small></div>
+      <div><span class="lbl">한 해 남은 돈</span><b id="aNet"></b><small>합계</small></div>
+    </div></div>
+    <div class="card">
+      <div class="hd"><span class="tag">YEAR</span><b>한 해의 들고 남</b><span class="r">위 수입 · 아래 지출 · 선 남은 돈</span></div>
+      <div class="chips" id="rvMode"><button data-v="name">수입원별</button><button data-v="who">사람별</button></div>
+      <div class="rv" id="rv"></div>
+      <div class="legend" id="rvLeg"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="tag">ODD</span><b id="oddTitle">평소와 다른 것</b><span class="r">다른 달 평균 대비</span></div>
+      <div id="odd"></div>
+    </div>
+  </div>
+</div>
+
+<button class="fab" onclick="openSheet()">＋ 추가</button>
+
+<div class="dim" id="dim" hidden onclick="closeSheet()"></div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in">
+    <h3><span id="sheetTitle">새 항목</span><button onclick="closeSheet()">×</button></h3>
+    <div class="seg" id="fKind"><button type="button" data-v="in">＋ 들어온 돈</button><button type="button" data-v="out">− 나간 돈</button></div>
+    <div class="fld" id="fGrpWrap"><label>어디로 나갔나</label><div class="opts" id="fGrp"></div></div>
+    <div class="fld"><label>항목 이름</label><input type="text" id="fName" placeholder="예: 식비"><div class="opts sug" id="fSug"></div></div>
+    <div class="row2">
+      <div class="fld"><label>금액 (원)</label><input type="tel" inputmode="numeric" id="fAmt" placeholder="예: 1,300,000"></div>
+      <div class="fld"><label>월</label><input type="month" id="fYm"></div>
+    </div>
+    <span class="hint" id="fAmtHint"></span>
+    <div class="fld"><label>누구</label><div class="opts" id="fWho"></div></div>
+    <div class="fld"><label>메모 (선택)</label><input type="text" id="fMemo" placeholder="예: 결혼식 3건"></div>
+    <div class="err" id="fErr"></div>
+    <div class="btns">
+      <button class="btn del" id="fDel" hidden>삭제</button>
+      <button class="btn" onclick="closeSheet()">취소</button>
+      <button class="btn pri" id="fSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var KEY = 'cashflow-v1';
+var MAN = 10000;
+var GROUPS = [
+  { id: 'fix', l: '고정비', c: '#e5534b', sug: ['주거·관리비', '보험', '통신', '대출 이자', '구독'] },
+  { id: 'life', l: '생활비', c: '#f2c46d', sug: ['식비', '외식', '생필품', '쇼핑', '교통', '미용'] },
+  { id: 'kid', l: '육아', c: '#58a6ff', sug: ['유찬 육아용품', '분유·기저귀', '병원', '어린이집'] },
+  { id: 'spc', l: '특별지출', c: '#b07cf0', sug: ['경조사', '여행', '의료', '가전·가구', '명절'] },
+  { id: 'save', l: '저축·투자', c: '#ff9a4d', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
+];
+var IN_SUG = ['남편 급여', '아내 급여', '성과급', '육아휴직 급여', '부수입', '이자·배당', '축의·용돈', '기타'];
+var WHO = ['남편', '아내', '공동'];
+var WHO_C = { '남편': '#3dd6b0', '아내': '#ff7eb6', '공동': '#a0a8b8' };
+var IN_C = ['#00c851', '#3dd6b0', '#7ee2a8', '#2e9e62', '#b5f0c9', '#5fd18e', '#1f7a4d', '#c8f2d8'];
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+var data = load();
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function nowYm() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function addM(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); }
+function man(n, sign) { // 원 → "1,234만" (100만 미만은 소수 1자리)
+  var a = Math.abs(n) / MAN, s = sign && n > 0 ? '+' : (n < 0 ? '-' : '');
+  var t = a >= 100 || a === Math.round(a) ? Math.round(a).toLocaleString('ko-KR') : a.toFixed(1);
+  return s + t + '만';
+}
+function grp(id) { return GROUPS.find(function (g) { return g.id === id; }) || GROUPS[1]; }
+function sum(list) { return list.reduce(function (a, r) { return a + r.amt; }, 0); }
+function ofM(ym) { return data.filter(function (r) { return r.ym === ym; }); }
+var ST = (function () { try { return JSON.parse(localStorage.getItem('cashflow-ui')) || {}; } catch (e) { return {}; } })();
+function saveUi() { try { localStorage.setItem('cashflow-ui', JSON.stringify(ST)); } catch (e) {} }
+var cur = ST.ym || nowYm(), tab = ST.tab || 'flow', rvMode = ST.rv || 'name', open = {};
+
+/* 수입원 색: 이름별로 고정 (모든 달에서 같은 색) */
+var inColor = {};
+function colorIn(name) {
+  if (!inColor[name]) {
+    var names = []; data.forEach(function (r) { if (r.kind === 'in' && names.indexOf(r.name) < 0) names.push(r.name); });
+    names.sort(function (a, b) { return IN_SUG.indexOf(a) - IN_SUG.indexOf(b); });
+    names.forEach(function (n, i) { inColor[n] = IN_C[i % IN_C.length]; });
+  }
+  return inColor[name] || IN_C[0];
+}
+
+function render() {
+  inColor = {};
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === tab); });
+  $('vFlow').style.display = tab === 'flow' ? 'flex' : 'none';
+  $('vYear').style.display = tab === 'year' ? 'flex' : 'none';
+  if (tab === 'flow') renderFlow(); else renderYear();
+}
+
+/* ── A. 흐름도 ── */
+function renderFlow() {
+  var rows = ofM(cur), ins = rows.filter(function (r) { return r.kind === 'in'; }), outs = rows.filter(function (r) { return r.kind === 'out'; });
+  var tin = sum(ins), tout = sum(outs), tsave = sum(outs.filter(function (r) { return r.grp === 'save'; })), net = tin - tout;
+  $('mLbl').textContent = cur.replace('-', '.');
+  var pv = ofM(addM(cur, -1)), pnet = sum(pv.filter(function (r) { return r.kind === 'in'; })) - sum(pv.filter(function (r) { return r.kind === 'out'; }));
+  $('mSub').textContent = rows.length ? rows.length + '건' + (pv.length ? ' · 지난달 남은 돈 ' + man(pnet, true) : '') : '아직 기록 없음';
+  $('sIn').textContent = man(tin);
+  $('sInS').textContent = ins.length + '곳에서';
+  $('sOut').textContent = man(tout);
+  $('sOutS').textContent = '저축·투자 ' + man(tsave) + ' 포함';
+  $('sNet').textContent = man(net, true); $('sNet').className = net >= 0 ? 'ac' : 'rd';
+  $('sNetS').textContent = tin ? '수입의 ' + Math.round(net / tin * 100) + '%' : '';
+  drawSankey(ins, outs);
+  renderList(ins, outs);
+  $('copyBtn').hidden = !!rows.length || !ofM(addM(cur, -1)).length;
+}
+
+function drawSankey(ins, outs) {
+  var el = $('sk');
+  if (!ins.length && !outs.length) { el.innerHTML = '<div class="empty">이 달은 아직 비어 있어요</div>'; return; }
+  // 왼쪽: 수입원 (이름별 합)
+  var L = [], byName = {};
+  ins.forEach(function (r) { if (!byName[r.name]) { byName[r.name] = { l: r.name, v: 0, c: colorIn(r.name) }; L.push(byName[r.name]); } byName[r.name].v += r.amt; });
+  L.sort(function (a, b) { return b.v - a.v; });
+  var tin = sum(ins), tout = sum(outs);
+  if (tout > tin) L.push({ l: '모아둔 돈에서', v: tout - tin, c: '#556070', dash: 1 });
+  // 오른쪽: 그룹 + 남은 돈
+  var R = [];
+  GROUPS.forEach(function (g) { var v = sum(outs.filter(function (r) { return r.grp === g.id; })); if (v) R.push({ id: g.id, l: g.l, v: v, c: g.c }); });
+  if (tin > tout) R.push({ id: 'left', l: '남은 돈', v: tin - tout, c: '#3a4352', dash: 1 });
+  var tot = Math.max(tin, tout);
+  var W = 360, nw = 10, xL = 4, xM = 175, xR = W - nw - 4, gap = 8;
+  // 막대 높이는 금액 비례, 이름표 두 줄(약 28px)이 겹치지 않게 칸 간격만 넓힘
+  var BAR = 230, SLOT = 30;
+  function lay(col) { col.forEach(function (n) { n.h = Math.max(2, n.v / tot * BAR); }); return col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap; }
+  var H = Math.max(lay(L), lay(R), BAR) + 4;
+  function place(col) { var tt = col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap, y = (H - tt) / 2;
+    col.forEach(function (n) { var slot = Math.max(n.h + gap, SLOT); n.y = y + (slot - gap - n.h) / 2; y += slot; }); }
+  place(L); place(R);
+  var mh = L.reduce(function (a, n) { return a + n.h; }, 0), my = (H - mh) / 2; // 가운데 기둥 = 합계
+  var mh2 = R.reduce(function (a, n) { return a + n.h; }, 0), my2 = (H - mh2) / 2;
+  function flow(x0, y0, h0, x1, y1, h1, c, op) {
+    var m = (x0 + x1) / 2;
+    return '<path d="M' + x0 + ',' + y0 + 'C' + m + ',' + y0 + ' ' + m + ',' + y1 + ' ' + x1 + ',' + y1 + 'L' + x1 + ',' + (y1 + h1) + 'C' + m + ',' + (y1 + h1) + ' ' + m + ',' + (y0 + h0) + ' ' + x0 + ',' + (y0 + h0) + 'Z" fill="' + c + '" fill-opacity="' + op + '"/>';
+  }
+  var s = '', oy = my;
+  L.forEach(function (n) { s += flow(xL + nw, n.y, n.h, xM, oy, n.h, n.c, n.dash ? .12 : .28); oy += n.h; });
+  oy = my2;
+  R.forEach(function (n) { s += flow(xM + nw, oy, n.h, xR, n.y, n.h, n.c, n.dash ? .12 : .3); oy += n.h; });
+  var mt = Math.min(my, my2), mb = Math.max(my + mh, my2 + mh2);
+  s += '<rect x="' + xM + '" y="' + mt + '" width="' + nw + '" height="' + (mb - mt) + '" fill="#ff6b00"/>';
+  function lbl(n, x, anchor) {
+    var cy = n.y + n.h / 2, two = n.h >= 22 || true;
+    return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="11.5" fill="#e8eaf0" text-anchor="' + anchor + '">' + esc(n.l) + '</text>' +
+      '<text x="' + x + '" y="' + (cy + 11) + '" font-size="10" fill="#a0a8b8" text-anchor="' + anchor + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (tot ? ' · ' + Math.round(n.v / tot * 100) + '%' : '') + '</text>';
+  }
+  L.forEach(function (n) { s += '<rect x="' + xL + '" y="' + n.y + '" width="' + nw + '" height="' + n.h + '" fill="' + n.c + '"' + (n.dash ? ' fill-opacity=".6"' : '') + '/>' + lbl(n, xL + nw + 5, 'start'); });
+  R.forEach(function (n) { s += '<g class="n" data-g="' + n.id + '"><rect x="' + (xR - 120) + '" y="' + (n.y - 2) + '" width="' + (120 + nw) + '" height="' + (n.h + 4) + '" fill="transparent"/><rect x="' + xR + '" y="' + n.y + '" width="' + nw + '" height="' + n.h + '" fill="' + n.c + '"' + (n.dash ? ' fill-opacity=".7"' : '') + (open[n.id] ? ' stroke="#fff" stroke-width="1.5"' : '') + '/>' + lbl(n, xR - 5, 'end') + '</g>'; });
+  s += '<text x="' + (xM + nw / 2) + '" y="' + (mt - 6) + '" font-size="10" fill="#ff6b00" text-anchor="middle" font-family="IBM Plex Mono,monospace">' + man(tin) + '</text>';
+  el.innerHTML = '<svg viewBox="0 -14 ' + W + ' ' + (H + 18) + '">' + s + '</svg>';
+}
+$('sk').addEventListener('click', function (e) {
+  var g = e.target.closest('[data-g]'); if (!g || g.dataset.g === 'left') return;
+  open[g.dataset.g] = !open[g.dataset.g]; renderFlow();
+  var t = document.querySelector('.grp[data-g="' + g.dataset.g + '"]'); if (t && open[g.dataset.g]) t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+function renderList(ins, outs) {
+  var el = $('list'), n = ins.length + outs.length;
+  $('lCnt').textContent = n ? n + '건' : '';
+  if (!n) {
+    var pv = ofM(addM(cur, -1));
+    el.innerHTML = '<div class="empty">' + cur.replace('-', '.') + ' 기록이 없어요<br>' +
+      (pv.length ? '지난달 항목을 그대로 가져와서 금액만 고치면 빨라요<br><button class="mini" data-copy="1">지난달 ' + pv.length + '건 가져오기</button>' : '＋ 추가로 수입과 지출을 넣어 보세요') + '</div>';
+    return;
+  }
+  var blocks = [{ id: 'in', l: '들어온 돈', c: '#00c851', rows: ins }].concat(GROUPS.map(function (g) {
+    return { id: g.id, l: g.l, c: g.c, rows: outs.filter(function (r) { return r.grp === g.id; }) };
+  })).filter(function (b) { return b.rows.length; });
+  var tin = sum(ins) || 1;
+  el.innerHTML = blocks.map(function (b) {
+    var t = sum(b.rows), isOpen = b.id === 'in' ? open['in'] !== false : !!open[b.id];
+    var items = isOpen ? b.rows.slice().sort(function (x, y) { return y.amt - x.amt; }).map(function (r) {
+      return '<div class="it" data-id="' + r.id + '"><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
+        '<span class="a ' + (r.kind === 'in' ? 'g' : '') + '">' + man(r.amt) + '<small>' + r.amt.toLocaleString('ko-KR') + '원</small></span></div>';
+    }).join('') : '';
+    return '<div class="grp' + (isOpen && b.id !== 'in' ? ' hl' : '') + '" data-g="' + b.id + '"><div class="gh" data-tg="' + b.id + '"><i style="background:' + b.c + '"></i><b>' + b.l + '</b><span class="pc">' + (b.id === 'in' ? b.rows.length + '건' : '수입의 ' + Math.round(t / tin * 100) + '%') + '</span><span class="s ' + (b.id === 'in' ? 'g' : '') + '">' + man(t) + '</span><span class="cv">' + (isOpen ? '▾' : '▸') + '</span></div>' + items + '</div>';
+  }).join('');
+}
+$('list').addEventListener('click', function (e) {
+  if (e.target.closest('[data-copy]')) { copyPrev(); return; }
+  var it = e.target.closest('.it'); if (it) { openSheet(it.dataset.id); return; }
+  var h = e.target.closest('[data-tg]');
+  if (h) { var k = h.dataset.tg; open[k] = k === 'in' ? open['in'] === false : !open[k]; renderFlow(); }
+});
+function copyPrev() {
+  var pv = ofM(addM(cur, -1)); if (!pv.length || ofM(cur).length) return;
+  pv.forEach(function (r, i) { data.push(Object.assign({}, r, { id: Date.now().toString(36) + i, ym: cur, memo: '' })); });
+  save(); render();
+}
+$('copyBtn').onclick = copyPrev;
+$('mPrev').onclick = function () { cur = addM(cur, -1); open = {}; ST.ym = cur; saveUi(); render(); };
+$('mNext').onclick = function () { cur = addM(cur, 1); open = {}; ST.ym = cur; saveUi(); render(); };
+$('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; ST.tab = tab; saveUi(); render(); window.scrollTo(0, 0); });
+
+/* ── B. 월별 ── */
+var year = +cur.slice(0, 4);
+function renderYear() {
+  $('yLbl').textContent = year + '년';
+  document.querySelectorAll('#rvMode button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === rvMode); });
+  var months = [], inKeys = [];
+  for (var m = 1; m <= 12; m++) {
+    var ym = year + '-' + String(m).padStart(2, '0'), rows = ofM(ym);
+    var ins = {}, outs = {};
+    rows.forEach(function (r) {
+      if (r.kind === 'in') { var k = rvMode === 'who' ? r.who : r.name; ins[k] = (ins[k] || 0) + r.amt; if (inKeys.indexOf(k) < 0) inKeys.push(k); }
+      else outs[r.grp] = (outs[r.grp] || 0) + r.amt;
+    });
+    months.push({ ym: ym, m: m, n: rows.length, ins: ins, outs: outs, tin: sum(rows.filter(function (r) { return r.kind === 'in'; })), tout: sum(rows.filter(function (r) { return r.kind === 'out'; })) });
+  }
+  if (rvMode === 'who') inKeys = WHO.filter(function (w) { return inKeys.indexOf(w) >= 0; });
+  else inKeys.sort(function (a, b) { return IN_SUG.indexOf(a) - IN_SUG.indexOf(b); });
+  var cin = function (k) { return rvMode === 'who' ? WHO_C[k] : colorIn(k); };
+  var has = months.filter(function (x) { return x.n; });
+  $('aN').textContent = has.length + '개월 기록';
+  $('aIn').textContent = has.length ? man(sum(has.map(function (x) { return { amt: x.tin }; })) / has.length) : '–';
+  $('aOut').textContent = has.length ? man(sum(has.map(function (x) { return { amt: x.tout }; })) / has.length) : '–';
+  var yn = sum(has.map(function (x) { return { amt: x.tin - x.tout }; }));
+  $('aNet').textContent = has.length ? man(yn, true) : '–'; $('aNet').className = yn >= 0 ? 'ac' : 'rd';
+
+  var W = 360, H = 300, L = 30, R = 6, T = 10, B = 20;
+  var maxIn = Math.max.apply(null, months.map(function (x) { return x.tin; }).concat([1])), maxOut = Math.max.apply(null, months.map(function (x) { return x.tout; }).concat([1]));
+  var span = maxIn + maxOut, ph = H - T - B, mid = T + ph * maxIn / span, sc = ph / span;
+  var bw = (W - L - R) / 12, s = '';
+  // 눈금
+  var step = span > 2000 * MAN ? 500 * MAN : span > 800 * MAN ? 200 * MAN : 100 * MAN;
+  for (var v = step; v <= maxIn; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (mid - v * sc) + '" y2="' + (mid - v * sc) + '" stroke="#1d2230"/><text x="' + (L - 4) + '" y="' + (mid - v * sc + 3) + '" text-anchor="end">' + (v / MAN) + '</text>';
+  for (v = step; v <= maxOut; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (mid + v * sc) + '" y2="' + (mid + v * sc) + '" stroke="#1d2230"/><text x="' + (L - 4) + '" y="' + (mid + v * sc + 3) + '" text-anchor="end">' + (v / MAN) + '</text>';
+  s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + mid + '" y2="' + mid + '" stroke="#3a4352"/>';
+  var pts = [];
+  months.forEach(function (x, i) {
+    var x0 = L + i * bw + bw * .18, w = bw * .64, y = mid, isCur = x.ym === cur;
+    if (isCur) s += '<rect x="' + (L + i * bw + 1) + '" y="' + T + '" width="' + (bw - 2) + '" height="' + ph + '" fill="rgba(255,107,0,.07)" stroke="#ff6b00" stroke-dasharray="3 3"/>';
+    inKeys.forEach(function (k) { var a = x.ins[k] || 0; if (!a) return; y -= a * sc; s += '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + a * sc + '" fill="' + cin(k) + '"/>'; });
+    y = mid;
+    GROUPS.forEach(function (g) { var a = x.outs[g.id] || 0; if (!a) return; s += '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + a * sc + '" fill="' + g.c + '" fill-opacity=".85"/>'; y += a * sc; });
+    s += '<text x="' + (L + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="' + (isCur ? '#ff6b00' : '#556070') + '">' + x.m + '</text>';
+    s += '<rect class="mh" data-ym="' + x.ym + '" x="' + (L + i * bw) + '" y="' + T + '" width="' + bw + '" height="' + (H - T) + '" fill="transparent" style="cursor:pointer"/>';
+    if (x.n) pts.push([L + i * bw + bw / 2, mid - (x.tin - x.tout) * sc]);
+  });
+  if (pts.length > 1) s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#ff6b00" stroke-width="2"/>';
+  s += pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.8" fill="#ff6b00" stroke="#0f1318"/>'; }).join('');
+  s += '<text x="2" y="' + (T + 8) + '" fill="#00c851">수입</text><text x="2" y="' + (H - B - 2) + '" fill="#ff3d3d">지출</text>';
+  $('rv').innerHTML = has.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '"><g font-family="IBM Plex Mono,monospace" font-size="9" fill="#556070">' + s + '</g></svg>' : '<div class="empty">' + year + '년 기록이 아직 없어요</div>';
+  $('rvLeg').innerHTML = inKeys.map(function (k) { return '<span><i style="background:' + cin(k) + '"></i>' + esc(k) + '</span>'; }).join('') +
+    GROUPS.map(function (g) { return '<span><i style="background:' + g.c + '"></i>' + g.l + '</span>'; }).join('') + '<span><i style="background:#ff6b00;height:2px;vertical-align:3px"></i>남은 돈</span>';
+  renderOdd();
+}
+$('rv').addEventListener('click', function (e) { var h = e.target.closest('[data-ym]'); if (!h) return; cur = h.dataset.ym; ST.ym = cur; tab = 'flow'; ST.tab = tab; open = {}; saveUi(); render(); window.scrollTo(0, 0); });
+$('rvMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; rvMode = b.dataset.v; ST.rv = rvMode; saveUi(); renderYear(); });
+$('yPrev').onclick = function () { year--; renderYear(); };
+$('yNext').onclick = function () { year++; renderYear(); };
+
+/* 평소와 다른 것: 이번 달 항목별 금액 vs 다른 달(기록 있는 달) 평균. 차이가 30만원 이상 & 30% 이상만 */
+function renderOdd() {
+  $('oddTitle').textContent = cur.replace('-', '.') + ' 평소와 다른 것';
+  var months = {}; data.forEach(function (r) { months[r.ym] = 1; });
+  var others = Object.keys(months).filter(function (m) { return m !== cur; });
+  var el = $('odd');
+  if (!others.length || !ofM(cur).length) { el.innerHTML = '<div class="empty">두 달 이상 기록이 쌓이면 평소보다 크게 늘거나 줄어든 항목을 골라 보여줘요</div>'; return; }
+  function key(r) { return r.kind + '|' + r.name; }
+  var now = {}, avg = {};
+  ofM(cur).forEach(function (r) { now[key(r)] = (now[key(r)] || 0) + r.amt; });
+  data.forEach(function (r) { if (r.ym !== cur) avg[key(r)] = (avg[key(r)] || 0) + r.amt / others.length; });
+  var keys = Object.keys(now).concat(Object.keys(avg)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+  var rows = keys.map(function (k) { var a = avg[k] || 0, n = now[k] || 0; return { k: k, n: n, a: a, d: n - a }; })
+    .filter(function (x) { return Math.abs(x.d) >= 30 * MAN && (!x.a || Math.abs(x.d) / x.a >= .3); })
+    .sort(function (a, b) { return Math.abs(b.d) - Math.abs(a.d); }).slice(0, 6);
+  if (!rows.length) { el.innerHTML = '<div class="empty">평소와 크게 다른 항목이 없어요</div>'; return; }
+  el.innerHTML = rows.map(function (x) {
+    var p = x.k.split('|'), isIn = p[0] === 'in', good = isIn ? x.d > 0 : x.d < 0;
+    var why = !x.a ? '이번 달에만 있음' : !x.n ? '이번 달엔 없음' : '평소 ' + man(x.a) + ' → ' + man(x.n);
+    return '<div class="odd"><span>' + (isIn ? '<b class="g" style="font-size:10px">수입</b> ' : '') + esc(p[1]) + '<small>' + why + '</small></span><b class="' + (good ? 'g' : 'rd') + '">' + man(x.d, true) + '</b></div>';
+  }).join('');
+}
+
+/* ── 입력 시트 ── */
+var editId = null, f = {}, delArmed = false;
+function paint() {
+  document.querySelectorAll('#fKind button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === f.kind); });
+  $('fGrpWrap').hidden = f.kind !== 'out';
+  $('fGrp').innerHTML = GROUPS.map(function (g) { return '<button type="button" data-v="' + g.id + '" class="' + (f.grp === g.id ? 'on' : '') + '"><i style="display:inline-block;width:8px;height:8px;background:' + g.c + ';margin-right:5px"></i>' + g.l + '</button>'; }).join('');
+  $('fWho').innerHTML = WHO.map(function (w) { return '<button type="button" data-v="' + w + '" class="' + (f.who === w ? 'on' : '') + '">' + w + '</button>'; }).join('');
+  // 추천 이름: 기본 + 예전에 쓴 이름
+  var base = f.kind === 'in' ? IN_SUG.slice() : grp(f.grp).sug.slice();
+  data.forEach(function (r) { if (r.kind === f.kind && (f.kind === 'in' || r.grp === f.grp) && base.indexOf(r.name) < 0) base.push(r.name); });
+  $('fSug').innerHTML = base.map(function (n) { return '<button type="button" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('');
+  var a = Number($('fAmt').value.replace(/[^0-9]/g, ''));
+  $('fAmtHint').textContent = a ? '= ' + man(a) + '원' : '';
+}
+$('fKind').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.kind = b.dataset.v; paint(); } });
+$('fGrp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.grp = b.dataset.v; paint(); } });
+$('fWho').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.who = b.dataset.v; paint(); } });
+$('fSug').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  $('fName').value = b.dataset.n;
+  var n = b.dataset.n; if (/남편/.test(n)) f.who = '남편'; else if (/아내|육아휴직/.test(n)) f.who = '아내';
+  paint();
+});
+$('fAmt').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, ''); this.value = v ? Number(v).toLocaleString('ko-KR') : ''; paint(); });
+function openSheet(id) {
+  editId = id || null; delArmed = false;
+  var r = id ? data.find(function (x) { return x.id === id; }) : null;
+  $('sheetTitle').textContent = r ? '항목 수정' : '새 항목';
+  $('fName').value = r ? r.name : '';
+  $('fAmt').value = r ? r.amt.toLocaleString('ko-KR') : '';
+  $('fYm').value = r ? r.ym : cur;
+  $('fMemo').value = r ? r.memo || '' : '';
+  f = { kind: r ? r.kind : 'out', grp: r ? r.grp || 'life' : 'life', who: r ? r.who : '공동' };
+  var del = $('fDel'); del.hidden = !r; del.textContent = '삭제';
+  $('fErr').textContent = '';
+  paint();
+  $('dim').hidden = false; $('sheet').hidden = false;
+}
+function closeSheet() { $('dim').hidden = true; $('sheet').hidden = true; }
+$('fSave').onclick = function () {
+  var name = $('fName').value.trim(), amt = Number($('fAmt').value.replace(/[^0-9]/g, '')), ym = $('fYm').value;
+  if (!name) { $('fErr').textContent = '항목 이름을 넣어 주세요'; return; }
+  if (!amt) { $('fErr').textContent = '금액을 넣어 주세요'; return; }
+  if (!ym) { $('fErr').textContent = '월을 골라 주세요'; return; }
+  var rec = { ym: ym, kind: f.kind, grp: f.kind === 'out' ? f.grp : '', name: name, who: f.who, amt: amt, memo: $('fMemo').value.trim() };
+  if (editId) Object.assign(data.find(function (x) { return x.id === editId; }), rec);
+  else { rec.id = Date.now().toString(36); data.push(rec); }
+  save(); closeSheet(); render();
+};
+$('fDel').onclick = function () {
+  if (!delArmed) { delArmed = true; this.textContent = '한 번 더 눌러 삭제'; return; }
+  data = data.filter(function (x) { return x.id !== editId; });
+  save(); closeSheet(); render();
+};
+
+render();
+
+function toggleVersionPopup(e) {
+  e.stopPropagation();
+  var p = document.getElementById('versionPopup');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+}
+document.addEventListener('click', function () { var p = document.getElementById('versionPopup'); if (p) p.style.display = 'none'; });
+</script>
+<script src="version.js" data-page="cash"></script>
+</body>
+</html>

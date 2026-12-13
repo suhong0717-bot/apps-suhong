@@ -454,6 +454,14 @@ body {
       <div class="app-card-name">주식 모니터링</div>
       <div class="app-card-desc">나무증권 잔고 · 관심 종목 시세</div>
     </a>
+    <a class="app-card" href="cash-bb.html">
+      <div class="app-card-top">
+        <div class="app-card-icon">💸</div>
+        <div class="app-card-arrow">→</div>
+      </div>
+      <div class="app-card-name">부부 자금 흐름</div>
+      <div class="app-card-desc">수입 · 지출 흐름도 · 월별 비교</div>
+    </a>
     <div class="app-card slot-empty" aria-label="새 앱 자리" style="grid-column:auto">
       <div class="app-card-name">＋ 입주예정</div>
       <div class="app-card-desc">새 앱이 들어올 자리</div>
@@ -487,7 +495,7 @@ body {
       </div>
       <div class="backup-info-chip">
         <div class="backup-info-label">백업 항목</div>
-        <div class="backup-info-val" id="backupItemsVal">7개 앱</div>
+        <div class="backup-info-val" id="backupItemsVal">8개 앱</div>
       </div>
     </div>
 
@@ -575,6 +583,7 @@ const BACKUP_KEYS = {
   'medical': ['medical-claims-v1'],
   'gift': ['gift-plan-v1'],
   'stock': ['stock-watch-v1', 'stock-cfg-v1', 'stock-hold-alerts-v1'],
+  'cash': ['cashflow-v1'],
 };
 
 let tokenClient = null;
