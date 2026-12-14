@@ -160,8 +160,8 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
       </div>
       <div class="river" id="river"></div>
       <svg class="ov" id="rOv" viewBox="0 0 366 48"></svg>
-      <div class="per" id="rPer"><button data-v="7">1주</button><button data-v="14">2주</button><button data-v="30">1달</button><button data-v="91">3달</button><button id="rToday" style="flex:1.2">오늘로</button></div>
-      <div class="note" style="padding-top:6px">왼쪽 = 시작일 잔고 + 그 뒤 들어온 돈 · 오른쪽 = 나간 돈 + 마지막 날 잔고 · 주황 줄기가 잔고예요. 아래 띠의 주황 창을 밀거나 버튼으로 기간을 바꿔요</div>
+      <div class="per" id="rPer"></div>
+      <div class="note" style="padding-top:6px">왼쪽 = 시작일 잔고 + 그 뒤 들어온 돈 · 오른쪽 = 나간 돈 + 마지막 날 잔고 · 주황 줄기가 잔고예요. 아래 띠의 주황 창을 밀거나 버튼으로 기간을 바꿔요 (창을 밀면 같은 길이로 이동)</div>
       <div class="stats" style="border-top:1px solid var(--border)">
         <div><span class="lbl">기간 수입</span><b class="g" id="rIn"></b></div>
         <div><span class="lbl">기간 지출</span><b class="rd" id="rOut"></b></div>
@@ -310,18 +310,28 @@ function balAt(n) {
   data.forEach(function (r) { var t = itemN(r); if (n >= a) { if (t > a && t <= n) b += signed(r); } else if (t > n && t <= a) b -= signed(r); });
   return b;
 }
-var PER = { '7': 7, '14': 14, '30': 30, '91': 91 };
-var rv = { len: +(ST.rlen || 30), end: null };
+// 기간 버튼: 전전달 · 전달 · 이번 달(1일~오늘) · 지난달 21일~오늘
+function presets() {
+  var t = todayN(), d = new Date(t * DAY), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  function first(k) { return Math.round(Date.UTC(y, m + k, 1) / DAY); }
+  var o = [];
+  [-2, -1].forEach(function (k) { var a = first(k), b = first(k + 1) - 1; o.push({ k: 'm' + k, l: (new Date(a * DAY).getUTCMonth() + 1) + '월', a: a, b: b }); });
+  o.push({ k: 'm0', l: (m + 1) + '월', a: first(0), b: t });
+  var c = Math.round(Date.UTC(y, m - 1, 21) / DAY); o.push({ k: 'cyc', l: md(c) + '~오늘', a: c, b: t });
+  return o;
+}
+function setPreset(k) { var p = presets().find(function (x) { return x.k === k; }) || presets()[3]; rv.end = p.b; rv.len = p.b - p.a + 1; ST.rper = p.k; saveUi(); }
+var rv = { len: 30, end: null };
 function lastN() { var t = todayN(); data.forEach(function (r) { t = Math.max(t, itemN(r)); }); return t; }
 function firstN() { var t = todayN() - 120; data.forEach(function (r) { t = Math.min(t, itemN(r)); }); if (anchor) t = Math.min(t, dnum(anchor.date)); return t; }
 
 function renderRiver() {
-  if (rv.end == null) rv.end = todayN();
+  if (rv.end == null) setPreset(ST.rper || 'cyc');
   var end = rv.end, start = end - rv.len;
-  document.querySelectorAll('#rPer button').forEach(function (b) { b.classList.toggle('on', +b.dataset.v === rv.len); });
+  $('rPer').innerHTML = presets().map(function (p) { return '<button data-k="' + p.k + '"' + (p.k === 'cyc' ? ' style="flex:1.5"' : '') + ' class="' + (p.b === end && p.b - p.a + 1 === rv.len ? 'on' : '') + '">' + p.l + '</button>'; }).join('');
   $('rBalBox').hidden = !!anchor && !rv.editBal;
   if (!anchor && !$('bDate').value) $('bDate').value = diso(todayN());
-  $('rRange').textContent = md(start) + ' – ' + md(end);
+  $('rRange').textContent = md(start + 1) + ' – ' + md(end);
   var evs = data.filter(function (r) { var t = itemN(r); return t > start && t <= end; })
     .sort(function (a, b) { return itemN(a) - itemN(b) || (a.kind === 'in' ? -1 : 1); });
   var tin = sum(evs.filter(function (r) { return r.kind === 'in'; })), tout = sum(evs.filter(function (r) { return r.kind === 'out'; }));
@@ -356,7 +366,7 @@ function drawRiver(start, end, evs) {
     return o;
   }
   var Lc = nodesOf(ins, true), Rc = nodesOf(outs, false);
-  var sN = { l: md(start) + ' 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + ' 잔고', v: Math.max(0, E), c: '#ff6b00', wall: 1 };
+  var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + ' 잔고', v: Math.max(0, E), c: '#ff6b00', wall: 1 };
   if (S < 0) Lc.push({ l: '마이너스 시작', v: 0, c: '#ff3d3d' });
   Lc.push(sN); Rc.unshift(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
@@ -388,7 +398,7 @@ function drawRiver(start, end, evs) {
   // 기준선: 오른쪽 벽(마지막 날 잔고) 높이를 가운데까지 점선으로
   s += '<line x1="' + (xM + nw) + '" x2="' + xR + '" y1="' + eN.y + '" y2="' + eN.y + '" stroke="#fff" stroke-opacity=".3" stroke-dasharray="2 3"/>' +
     '<line x1="' + (xM + nw) + '" x2="' + xR + '" y1="' + (eN.y + eN.h) + '" y2="' + (eN.y + eN.h) + '" stroke="#fff" stroke-opacity=".3" stroke-dasharray="2 3"/>';
-  el.innerHTML = '<svg viewBox="0 -18 ' + W + ' ' + (H + 22) + '"><text x="2" y="-6" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">◀ ' + md(start) + '</text><text x="' + (W - 2) + '" y="-6" text-anchor="end" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">' + md(end) + ' ▶</text>' + s + '</svg>';
+  el.innerHTML = '<svg viewBox="0 -18 ' + W + ' ' + (H + 22) + '"><text x="2" y="-6" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">◀ ' + md(start + 1) + '</text><text x="' + (W - 2) + '" y="-6" text-anchor="end" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">' + md(end) + ' ▶</text>' + s + '</svg>';
 }
 
 // 아래 띠: 전체 기간 잔고 + 보고 있는 창 (밀어서 이동)
@@ -419,8 +429,7 @@ function drawOverview(start, end) {
   svg.addEventListener('pointerup', function () { drag = null; });
   svg.addEventListener('pointercancel', function () { drag = null; });
 })();
-$('rPer').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; rv.len = +b.dataset.v; ST.rlen = rv.len; saveUi(); renderRiver(); });
-$('rToday').onclick = function () { rv.end = todayN(); renderRiver(); };
+$('rPer').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; setPreset(b.dataset.k); renderRiver(); });
 $('rList').addEventListener('click', function (e) { var it = e.target.closest('.it'); if (it) openSheet(it.dataset.id); });
 $('rBalEdit').onclick = function () { rv.editBal = true; $('bDate').value = anchor ? anchor.date : diso(todayN()); $('bAmt').value = anchor ? anchor.amt.toLocaleString('ko-KR') : ''; renderRiver(); };
 $('bAmt').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, ''); this.value = v ? Number(v).toLocaleString('ko-KR') : ''; });
