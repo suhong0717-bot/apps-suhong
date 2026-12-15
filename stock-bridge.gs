@@ -29,6 +29,10 @@ function doGet(e) {
     if (p.action === 'ping') return out({ ok: true, ts: new Date().toISOString(), v: 6 });
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     if (p.action === 'raw') return out(rawCall(p.path, p['in'])); // 진단용: 조회 API만
+    // 부부 자금 흐름: 토스 모임통장 알림 받기(MacroDroid) · 대기 목록 · 확인 처리
+    if (p.action === 'cashpush') return out(cashPush(p.t, p.b));
+    if (p.action === 'cashq') return out(cashList());
+    if (p.action === 'cashack') return out(cashAck(String(p.ids || '').split(',')));
     var watch = (p.w || '').split(',').map(function (s) { return s.trim(); }).filter(String);
     return out(portfolio(watch));
   } catch (err) {
@@ -292,3 +296,53 @@ function testHist() {
   Logger.log(JSON.stringify(rawHist('005930'), null, 1));
   Logger.log(JSON.stringify(rawHist('AAPL'), null, 1));
 }
+
+/* ── 부부 자금 흐름: 토스 모임통장 알림 ──
+ * MacroDroid가 토스 알림 제목(t)과 내용(b)을 보내면 금액·입출금·상대를 뽑아 대기 목록(CQ_…)에 저장.
+ * 예) t="1원 입금", b="**** → 내 모임통장 (1525)" / t="50,000원 출금", b="내 모임통장 (1525) → 홍길동"
+ * 앱이 cashq로 가져가서 확인하면 cashack로 지움 */
+function cashParse(t, b) {
+  t = String(t || ''); b = String(b || '');
+  var all = t + ' ' + b;
+  if (!/모임통장/.test(all)) return null; // 모임통장 알림만
+  var m = /([\d,]+)\s*원/.exec(t) || /([\d,]+)\s*원/.exec(b);
+  if (!m) return null;
+  var amt = Number(m[1].replace(/,/g, '')); if (!amt) return null;
+  var kind = /입금|받|들어/.test(t) ? 'in' : /출금|결제|이체|보냄|송금|빠져/.test(t) ? 'out' : '';
+  var who = '', parts = b.split(/\s*(?:→|->|➡)\s*/);
+  if (parts.length >= 2) {
+    var from = parts[0].trim(), to = parts.slice(1).join(' ').trim();
+    if (/모임통장/.test(to)) { kind = kind || 'in'; who = from; }
+    else if (/모임통장/.test(from)) { kind = kind || 'out'; who = to; }
+  }
+  if (!kind) kind = 'out';
+  if (!who) who = b.replace(/내\s*모임통장\s*\(\d+\)/g, '').replace(/[→➡·|]|->/g, ' ').trim();
+  who = who.replace(/\(\d+\)/g, '').trim();
+  if (/^\*+$/.test(who)) who = '';
+  return { kind: kind, amt: amt, who: who, t: t, b: b };
+}
+function cashPush(t, b) {
+  var x = cashParse(t, b);
+  if (!x) return { ok: true, skip: 1 };
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
+  // 같은 알림이 두 번 오면 무시 (2분 안, 같은 제목·내용)
+  var sig = x.t + '|' + x.b;
+  var dup = Object.keys(all).some(function (k) { if (k.indexOf('CQ_') !== 0) return false; try { var o = JSON.parse(all[k]); return o.sig === sig && now - o.at < 120000; } catch (e) { return false; } });
+  if (dup) return { ok: true, dup: 1 };
+  x.sig = sig; x.at = now; x.date = Utilities.formatDate(new Date(now), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
+  var id = 'CQ_' + now.toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  props.setProperty(id, JSON.stringify(x));
+  return { ok: true, id: id };
+}
+function cashList() {
+  var all = PropertiesService.getScriptProperties().getProperties(), list = [];
+  Object.keys(all).forEach(function (k) { if (k.indexOf('CQ_') === 0) try { var o = JSON.parse(all[k]); o.id = k; delete o.sig; list.push(o); } catch (e) {} });
+  list.sort(function (a, b) { return a.at - b.at; });
+  return { ok: true, items: list };
+}
+function cashAck(ids) {
+  var props = PropertiesService.getScriptProperties(), n = 0;
+  ids.forEach(function (k) { if (/^CQ_/.test(k)) { props.deleteProperty(k); n++; } });
+  return { ok: true, removed: n };
+}
+

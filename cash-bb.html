@@ -70,6 +70,12 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .per button{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:11px;font-family:'IBM Plex Mono',monospace !important;letter-spacing:-.02em;padding:6px 0;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
 .per button.on{border-color:var(--accent);color:var(--accent);background:rgba(255,107,0,.08)}
 .balbox{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border);background:rgba(255,107,0,.04)}
+.pd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px dashed var(--border)}
+.pd:last-child{border-bottom:0}
+.pd .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px}
+.pd .m small{font-size:10px;color:var(--fg3);font-family:'IBM Plex Mono',monospace}
+.pd .a{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600}
+.pd .x{background:none;border:1px solid var(--border);color:var(--fg3);font-size:11px;padding:5px 8px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
 .note{padding:0 12px 12px;font-size:11px;color:var(--fg3);line-height:1.6}
 
 /* ── 내역 ── */
@@ -147,6 +153,10 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 </div>
 
 <div class="wrap">
+  <div class="card" id="pendCard" hidden>
+    <div class="hd"><span class="tag">TOSS</span><b>확인 대기</b><span class="r" id="pendCnt"></span></div>
+    <div id="pendList"></div>
+  </div>
   <div class="tabs" id="tabs"><button data-t="river">월별</button><button data-t="flow">한 달</button></div>
 
   <!-- 0: 흐름 (기간 · 잔고 강) -->
@@ -651,17 +661,18 @@ $('fSug').addEventListener('click', function (e) {
   paint();
 });
 $('fAmt').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, ''); this.value = v ? Number(v).toLocaleString('ko-KR') : ''; paint(); });
-function openSheet(id) {
-  editId = id || null; delArmed = false;
-  var r = id ? data.find(function (x) { return x.id === id; }) : null;
-  $('sheetTitle').textContent = r ? '항목 수정' : '새 항목';
+var pendId = null; // 알림에서 온 항목을 기록 중이면 그 대기 id
+function openSheet(id, pre) {
+  editId = id || null; delArmed = false; pendId = pre ? pre.pid : null;
+  var r = id ? data.find(function (x) { return x.id === id; }) : (pre || null);
+  $('sheetTitle').textContent = pre ? '알림에서 기록' : r ? '항목 수정' : '새 항목';
   $('fName').value = r ? r.name : '';
   $('fAmt').value = r ? r.amt.toLocaleString('ko-KR') : '';
   var td = new Date(); td.setMinutes(td.getMinutes() - td.getTimezoneOffset()); td = td.toISOString().slice(0, 10);
   $('fYm').value = r ? r.ym + '-' + String(r.day || 1).padStart(2, '0') : (td.slice(0, 7) === cur ? td : cur + '-01');
   $('fMemo').value = r ? r.memo || '' : '';
   f = { kind: r ? r.kind : 'out', grp: r ? r.grp || 'life' : 'life', who: r ? r.who : '공동' };
-  var del = $('fDel'); del.hidden = !r; del.textContent = '삭제';
+  var del = $('fDel'); del.hidden = !id; del.textContent = '삭제';
   $('fErr').textContent = '';
   paint();
   $('dim').hidden = false; $('sheet').hidden = false;
@@ -676,12 +687,46 @@ $('fSave').onclick = function () {
   if (editId) Object.assign(data.find(function (x) { return x.id === editId; }), rec);
   else { rec.id = Date.now().toString(36); data.push(rec); }
   save(); closeSheet(); render();
+  if (pendId) { ackPend([pendId]); pendId = null; }
 };
 $('fDel').onclick = function () {
   if (!delArmed) { delArmed = true; this.textContent = '한 번 더 눌러 삭제'; return; }
   data = data.filter(function (x) { return x.id !== editId; });
   save(); closeSheet(); render();
 };
+
+/* ── 토스 모임통장 알림 → 확인 대기 (주식 모니터링 다리 사용, 주소·암호는 그 앱 설정을 같이 씀) ── */
+var bridge = (function () { try { return JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) { return null; } })(), pend = [];
+function bq(q) { return bridge.url + (bridge.url.indexOf('?') < 0 ? '?' : '&') + 'pass=' + encodeURIComponent(bridge.pass) + '&' + q; }
+function loadPend() {
+  if (!bridge || !bridge.url) return;
+  fetch(bq('action=cashq')).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok) { pend = j.items || []; renderPend(); } }).catch(function () {});
+}
+function ackPend(ids) {
+  pend = pend.filter(function (x) { return ids.indexOf(x.id) < 0; }); renderPend();
+  if (bridge && bridge.url) fetch(bq('action=cashack&ids=' + encodeURIComponent(ids.join(',')))).catch(function () {});
+}
+function renderPend() {
+  $('pendCard').hidden = !pend.length;
+  $('pendCnt').textContent = pend.length + '건';
+  $('pendList').innerHTML = pend.map(function (x) {
+    var isIn = x.kind === 'in';
+    return '<div class="pd" data-p="' + esc(x.id) + '"><div class="m"><span>' + (isIn ? '입금' : '출금') + (x.who ? ' · ' + esc(x.who) : '') + '</span><small>' + esc(x.date) + '</small></div>' +
+      '<span class="a ' + (isIn ? 'g' : 'rd') + '">' + (isIn ? '+' : '-') + (x.amt < 10000 ? x.amt.toLocaleString('ko-KR') + '원' : man(x.amt)) + '</span>' +
+      '<button class="mini" data-act="rec">기록</button><button class="x" data-act="skip">무시</button></div>';
+  }).join('');
+}
+$('pendList').addEventListener('click', function (e) {
+  var b = e.target.closest('button'), row = e.target.closest('.pd'); if (!b || !row) return;
+  var x = pend.find(function (p) { return p.id === row.dataset.p; }); if (!x) return;
+  if (b.dataset.act === 'skip') { ackPend([x.id]); return; }
+  // 같은 이름으로 예전에 기록한 게 있으면 그 묶음·이름·누구를 그대로 추천
+  var prev = data.slice().reverse().find(function (r) { return r.kind === x.kind && (r.memo === x.who || r.name === x.who) && x.who; });
+  var d = x.date.slice(0, 10);
+  openSheet(null, { pid: x.id, kind: x.kind, grp: prev ? prev.grp : 'life', name: prev ? prev.name : (x.who || (x.kind === 'in' ? '' : '')), who: prev ? prev.who : '공동', amt: x.amt, ym: d.slice(0, 7), day: +d.slice(8, 10), memo: x.who || '' });
+});
+document.addEventListener('visibilitychange', function () { if (!document.hidden) loadPend(); });
+loadPend();
 
 render();
 
