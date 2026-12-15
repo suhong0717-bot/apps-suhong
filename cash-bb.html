@@ -367,8 +367,8 @@ function drawRiver(start, end, evs) {
   }
   var Lc = nodesOf(ins, true), Rc = nodesOf(outs, false);
   var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + ' 잔고', v: Math.max(0, E), c: '#ff6b00', wall: 1 };
-  if (S < 0) Lc.push({ l: '마이너스 시작', v: 0, c: '#ff3d3d' });
-  Lc.push(sN); Rc.unshift(eN);
+  // 왼쪽: 시작 잔고가 맨 위, 그 아래로 들어온 돈이 날짜순으로 더해짐 / 오른쪽: 나간 돈이 날짜순으로 위에서부터, 맨 아래 남은 잔고
+  Lc.unshift(sN); Rc.push(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
   var W = 360, nw = 10, xL = 2, xM = 176, xR = W - nw - 2, gap = 8, BAR = 300, SLOT = 30;
   function lay(col) { col.forEach(function (n) { n.h = Math.max(2, n.v / tot * BAR); }); return col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap; }
