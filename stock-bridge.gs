@@ -1,5 +1,6 @@
 /**
  * 주식 모니터링 ↔ 나무증권 PLUG 중간 다리 (Google Apps Script)
+ * 이 파일이 바뀌면 깃허브가 자동으로 새 버전 배포 (.github/workflows/deploy-bridge.yml)
  *
  * 설정 방법
  *  1) script.google.com → 새 프로젝트 → 이 코드를 통째로 붙여넣기

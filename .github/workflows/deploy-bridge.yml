@@ -1,0 +1,39 @@
+# 주식 모니터링 다리(stock-bridge.gs)가 바뀌면 구글 Apps Script에 자동으로 새 버전 배포
+# 필요한 것: 저장소 Secret CLASPRC_JSON (clasp 로그인 정보). 배포 주소는 그대로 유지돼요.
+name: deploy stock bridge
+on:
+  push:
+    branches: [main]
+    paths: [stock-bridge.gs]
+  workflow_dispatch:
+concurrency: deploy-bridge
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SCRIPT_ID: 1sXxnWjo9E1DZsfs3weyneNbxRbBSWPFsj-0X6LoH6fk11cN-cPua4KHV
+      DEPLOY_ID: AKfycbz6v6AcM9Km0Qk_poVSKLslC50twU6uHlKcK8ejGNKfFkRfC_KhEf0jD-MZOww6drwB
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: clasp 로그인 정보
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC" || { echo "CLASPRC_JSON secret이 없어요"; exit 1; }
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+      - name: 현재 프로젝트 받아서 코드만 교체 후 업로드
+        run: |
+          mkdir /tmp/bridge && cd /tmp/bridge
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          npx -y @google/clasp@2.4.2 pull
+          rm -f *.js *.gs
+          cp "$GITHUB_WORKSPACE/stock-bridge.gs" Code.js
+          ls -la
+          npx -y @google/clasp@2.4.2 push -f
+      - name: 기존 배포를 새 버전으로 (주소 유지)
+        run: |
+          cd /tmp/bridge
+          npx -y @google/clasp@2.4.2 deploy -i "$DEPLOY_ID" -d "auto ${GITHUB_SHA::7}"
