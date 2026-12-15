@@ -40,6 +40,8 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .s{background:var(--bg2);border:1px solid var(--border);padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .s b{font-family:'IBM Plex Mono',monospace;font-size:19px;white-space:nowrap}
 .upd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg3)}
+#updTxt{line-height:1.6;white-space:nowrap}
+.useg button{white-space:nowrap}
 .refresh{background:none;border:1px solid rgba(255,107,0,.4);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;padding:4px 10px;cursor:pointer;flex:none}
 .refresh.busy{opacity:.5}
 .err{font-size:11px;color:var(--up);border-left:3px solid var(--up);background:rgba(255,77,79,.07);padding:7px 10px;line-height:1.5}
@@ -439,7 +441,9 @@ function render() {
   $('sPnlPct').innerHTML = rows.length ? '<span class="' + cls(pnl) + '">' + pct(cost ? pnl / cost * 100 : 0) + '</span>' : '';
   if (d.ts) {
     var t = new Date(d.ts);
-    $('updTxt').textContent = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' 갱신' + (d.t && d.t.total ? ' · ' + (d.t.total / 1000).toFixed(1) + '초' : '') + (d.fx ? ' · 환율 ' + d.fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : '');
+    // 1줄: 갱신 시각 · 걸린 시간 / 2줄: 환율(굵게)
+    $('updTxt').innerHTML = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0') + ' 갱신' + (d.t && d.t.total ? ' · ' + (d.t.total / 1000).toFixed(1) + '초' : '') +
+      (d.fx ? '<br>환율 <b style="color:var(--fg);font-weight:700">' + d.fx.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '</b>' : '');
   }
   lastRows = rows; lastTot = tot;
   drawHeat(rows, tot);
