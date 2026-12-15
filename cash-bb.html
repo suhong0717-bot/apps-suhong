@@ -133,6 +133,10 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .seg button{background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:13px;padding:8px 0;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
 .seg button.on[data-v="in"]{color:var(--green);border-color:var(--green);background:rgba(0,200,81,.08)}
 .seg button.on[data-v="out"]{color:var(--red);border-color:var(--red);background:rgba(255,61,61,.08)}
+.qamt{display:grid;grid-template-columns:1fr 1fr 1fr .8fr;gap:6px}
+.qamt button{background:var(--bg);border:1px solid rgba(255,107,0,.35);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;padding:9px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qamt button:active{background:rgba(255,107,0,.15)}
+.qamt .clr{border-color:var(--border);color:var(--fg3);font-family:'IBM Plex Sans KR',sans-serif;font-weight:400;font-size:12px}
 .hint{font-size:11px;color:var(--fg3);line-height:1.5}
 .btns{display:flex;gap:8px}
 .btn{flex:1;border:1px solid var(--border);background:var(--bg3);color:var(--fg);font-size:14px;padding:11px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
@@ -235,6 +239,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
       <div class="fld"><label>금액 (원)</label><input type="tel" inputmode="numeric" id="fAmt" placeholder="예: 1,300,000"></div>
       <div class="fld"><label>날짜</label><input type="date" id="fYm"></div>
     </div>
+    <div class="qamt" id="fQuick"><button type="button" data-a="1000000">+100만</button><button type="button" data-a="100000">+10만</button><button type="button" data-a="10000">+1만</button><button type="button" data-a="0" class="clr">지우기</button></div>
     <span class="hint" id="fAmtHint"></span>
     <div class="fld"><label>누구</label><div class="opts" id="fWho"></div></div>
     <div class="fld"><label>메모 (선택)</label><input type="text" id="fMemo" placeholder="예: 결혼식 3건"></div>
@@ -253,6 +258,7 @@ var MAN = 10000;
 var GROUPS = [
   { id: 'fix', l: '고정비', c: '#e5534b', sug: ['주거·관리비', '보험', '통신', '대출 이자', '구독'] },
   { id: 'life', l: '생활비', c: '#f2c46d', sug: ['식비', '외식', '생필품', '쇼핑', '교통', '미용'] },
+  { id: 'pin', l: '용돈', c: '#ff7eb6', sug: ['수홍 용돈', '아내 용돈'] },
   { id: 'kid', l: '육아', c: '#58a6ff', sug: ['유찬 육아용품', '분유·기저귀', '병원', '어린이집'] },
   { id: 'spc', l: '특별지출', c: '#b07cf0', sug: ['경조사', '여행', '의료', '가전·가구', '명절'] },
   { id: 'save', l: '저축·투자', c: '#ff9a4d', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
@@ -660,6 +666,13 @@ $('fSug').addEventListener('click', function (e) {
   var n = b.dataset.n; if (/남편/.test(n)) f.who = '남편'; else if (/아내|육아휴직/.test(n)) f.who = '아내';
   paint();
 });
+// 금액 빠른 입력: 누를 때마다 더함 (지우기 = 0)
+$('fQuick').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var cur0 = Number($('fAmt').value.replace(/[^0-9]/g, '')) || 0, add = +b.dataset.a;
+  var v = add ? cur0 + add : 0;
+  $('fAmt').value = v ? v.toLocaleString('ko-KR') : ''; paint();
+});
 $('fAmt').addEventListener('input', function () { var v = this.value.replace(/[^0-9]/g, ''); this.value = v ? Number(v).toLocaleString('ko-KR') : ''; paint(); });
 var pendId = null; // 알림에서 온 항목을 기록 중이면 그 대기 id
 function openSheet(id, pre) {
@@ -676,8 +689,14 @@ function openSheet(id, pre) {
   $('fErr').textContent = '';
   paint();
   $('dim').hidden = false; $('sheet').hidden = false;
+  // 안드로이드 뒤로 가기 → 앱이 꺼지지 않고 입력창만 닫히게 (기록 한 칸 쌓기)
+  if (!(history.state && history.state.sheet)) history.pushState({ sheet: 1 }, '');
 }
-function closeSheet() { $('dim').hidden = true; $('sheet').hidden = true; }
+function closeSheet(fromBack) {
+  $('dim').hidden = true; $('sheet').hidden = true;
+  if (fromBack !== true && history.state && history.state.sheet) history.back();
+}
+window.addEventListener('popstate', function () { if (!$('sheet').hidden) closeSheet(true); });
 $('fSave').onclick = function () {
   var name = $('fName').value.trim(), amt = Number($('fAmt').value.replace(/[^0-9]/g, '')), dt = $('fYm').value, ym = dt.slice(0, 7);
   if (!name) { $('fErr').textContent = '항목 이름을 넣어 주세요'; return; }
