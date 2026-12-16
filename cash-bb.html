@@ -261,18 +261,21 @@ var MAN = 10000;
 var GROUPS = [
   { id: 'fix', l: '고정비', c: '#e5534b', sug: ['주거·관리비', '보험', '통신', '대출 이자', '구독'] },
   { id: 'life', l: '생활비', c: '#f2c46d', sug: ['식비', '외식', '생필품', '쇼핑', '교통', '미용'] },
-  { id: 'pin', l: '용돈', c: '#ff7eb6', sug: ['수홍 용돈', '아내 용돈'] },
-  { id: 'kid', l: '육아', c: '#58a6ff', sug: ['유찬 육아용품', '분유·기저귀', '병원', '어린이집'] },
+  { id: 'pinh', l: '수홍 용돈', c: '#8cc4ff', sug: ['수홍 용돈'], who: '남편' },
+  { id: 'pinw', l: '경희 용돈', c: '#f4a7c6', sug: ['경희 용돈'], who: '아내' },
+  { id: 'cardh', l: '홍 카드', c: '#3d7bff', sug: ['홍 카드값', '현대카드'], who: '남편' },
+  { id: 'cardw', l: '희 카드', c: '#ff5fa2', sug: ['희 카드값'], who: '아내' },
+  { id: 'kid', l: '육아', c: '#8ee09a', sug: ['유찬 육아용품', '분유·기저귀', '병원', '어린이집'] },
   { id: 'spc', l: '특별지출', c: '#b07cf0', sug: ['경조사', '여행', '의료', '가전·가구', '명절'] },
-  { id: 'save', l: '저축·투자', c: '#ff9a4d', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
+  { id: 'save', l: '저축·투자', c: '#8b93a3', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
 ];
 var IN_SUG = ['남편 급여', '아내 급여', '성과급', '육아휴직 급여', '부수입', '이자·배당', '축의·용돈', '기타'];
 // 들어온 돈 범주 (나간 돈의 '어디로 나갔나'처럼)
 var IN_GROUPS = [
-  { id: 'ih', l: '남편 급여', c: '#00c851', sug: ['남편 급여', '성과급'] },
-  { id: 'iw', l: '아내 급여', c: '#f4a7c6', sug: ['아내 급여', '육아휴직 급여'] },
-  { id: 'ik', l: '육아 수당', c: '#8cc4ff', sug: ['부모급여', '아동수당', '육아 수당'] },
-  { id: 'ie', l: '기타', c: '#7a9a88', sug: ['이자·배당', '축의·용돈', '부수입', '기타'] }
+  { id: 'ih', l: '남편 급여', c: '#3d7bff', sug: ['남편 급여', '성과급'] },
+  { id: 'iw', l: '아내 급여', c: '#ff5fa2', sug: ['아내 급여', '육아휴직 급여'] },
+  { id: 'ik', l: '육아 수당', c: '#8ee09a', sug: ['부모급여', '아동수당', '육아 수당'] },
+  { id: 'ie', l: '기타', c: '#8b93a3', sug: ['이자·배당', '축의·용돈', '부수입', '기타'] }
 ];
 function inG(id) { return IN_GROUPS.find(function (g) { return g.id === id; }) || IN_GROUPS[3]; }
 function guessIn(name) { return /남편|수홍|성과급/.test(name) ? 'ih' : /아내|육아휴직/.test(name) ? 'iw' : /수당|부모급여|아동/.test(name) ? 'ik' : 'ie'; }
@@ -284,7 +287,10 @@ function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } ca
 function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
 var data = load();
 // 예전 수입 기록에 범주가 없으면 이름으로 추정해서 채움
-(function () { var ch = 0; data.forEach(function (r) { if (r.kind === 'in' && !/^i[hwke]$/.test(r.grp || '')) { r.grp = guessIn(r.name || ''); ch = 1; } }); if (ch) save(); })();
+(function () { var ch = 0; data.forEach(function (r) {
+  if (r.kind === 'in' && !/^i[hwke]$/.test(r.grp || '')) { r.grp = guessIn(r.name || ''); ch = 1; }
+  if (r.kind === 'out' && r.grp === 'pin') { r.grp = /경희|아내/.test(r.name || '') ? 'pinw' : 'pinh'; ch = 1; } // 예전 '용돈' → 수홍/경희 용돈
+}); if (ch) save(); })();
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -676,7 +682,7 @@ function paint() {
   $('fAmtHint').textContent = a ? '= ' + man(a) + '원' : '';
 }
 $('fKind').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && f.kind !== b.dataset.v) { f.kind = b.dataset.v; f.grp = f.kind === 'in' ? 'ih' : 'life'; paint(); } });
-$('fGrp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.grp = b.dataset.v; if (f.grp === 'ih') f.who = '남편'; else if (f.grp === 'iw') f.who = '아내'; paint(); } });
+$('fGrp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.grp = b.dataset.v; if (f.grp === 'ih') f.who = '남편'; else if (f.grp === 'iw') f.who = '아내'; else { var G = GROUPS.find(function (g) { return g.id === f.grp; }); if (G && G.who) f.who = G.who; } paint(); } });
 $('fWho').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.who = b.dataset.v; paint(); } });
 $('fSug').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
