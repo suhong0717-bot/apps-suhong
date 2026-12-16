@@ -164,7 +164,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div class="hd"><span class="tag">TOSS</span><b>확인 대기</b><span class="r" id="pendCnt"></span></div>
     <div id="pendList"></div>
   </div>
-  <div class="tabs" id="tabs"><button data-t="river">월별</button><button data-t="flow">한 달</button></div>
+  <div class="tabs" id="tabs"><button data-t="river">월별</button><button data-t="year">연간</button></div>
 
   <!-- 0: 흐름 (기간 · 잔고 강) -->
   <div id="vRiver" style="display:flex;flex-direction:column;gap:12px">
@@ -210,7 +210,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 
   <!-- B: 월별 -->
   <div id="vYear" style="display:none;flex-direction:column;gap:12px">
-    <div class="mnav"><button id="yPrev">‹</button><div style="text-align:center"><b id="yLbl"></b><small>막대를 누르면 그 달 흐름도로 가요</small></div><button id="yNext">›</button></div>
+    <div class="mnav"><button id="yPrev">‹</button><div style="text-align:center"><b id="yLbl"></b><small>막대를 누르면 그 달 자금 흐름도로 가요</small></div><button id="yNext">›</button></div>
     <div class="card"><div class="stats">
       <div><span class="lbl">월평균 수입</span><b class="g" id="aIn"></b><small id="aN"></small></div>
       <div><span class="lbl">월평균 지출</span><b class="rd" id="aOut"></b><small>저축·투자 포함</small></div>
@@ -218,7 +218,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     </div></div>
     <div class="card">
       <div class="hd"><span class="tag">YEAR</span><b>한 해의 들고 남</b><span class="r">위 수입 · 아래 지출 · 선 남은 돈</span></div>
-      <div class="chips" id="rvMode"><button data-v="name">수입원별</button><button data-v="who">사람별</button></div>
+      <div class="chips" id="rvMode"><button data-v="name">범주별</button><button data-v="who">사람별</button></div>
       <div class="rv" id="rv"></div>
       <div class="legend" id="rvLeg"></div>
     </div>
@@ -306,7 +306,7 @@ function sum(list) { return list.reduce(function (a, r) { return a + r.amt; }, 0
 function ofM(ym) { return data.filter(function (r) { return r.ym === ym; }); }
 var ST = (function () { try { return JSON.parse(localStorage.getItem('cashflow-ui')) || {}; } catch (e) { return {}; } })();
 function saveUi() { try { localStorage.setItem('cashflow-ui', JSON.stringify(ST)); } catch (e) {} }
-var cur = ST.ym || nowYm(), tab = ST.tab === 'flow' ? 'flow' : 'river', rvMode = ST.rv || 'name', open = {};
+var cur = ST.ym || nowYm(), tab = ST.tab === 'year' ? 'year' : 'river', rvMode = ST.rv || 'name', open = {};
 
 /* 수입원 색: 이름별로 고정 (모든 달에서 같은 색) */
 var inColor = {};
@@ -606,14 +606,14 @@ function renderYear() {
     var ym = year + '-' + String(m).padStart(2, '0'), rows = ofM(ym);
     var ins = {}, outs = {};
     rows.forEach(function (r) {
-      if (r.kind === 'in') { var k = rvMode === 'who' ? r.who : r.name; ins[k] = (ins[k] || 0) + r.amt; if (inKeys.indexOf(k) < 0) inKeys.push(k); }
+      if (r.kind === 'in') { var k = rvMode === 'who' ? r.who : inG(r.grp).l; ins[k] = (ins[k] || 0) + r.amt; if (inKeys.indexOf(k) < 0) inKeys.push(k); }
       else outs[r.grp] = (outs[r.grp] || 0) + r.amt;
     });
     months.push({ ym: ym, m: m, n: rows.length, ins: ins, outs: outs, tin: sum(rows.filter(function (r) { return r.kind === 'in'; })), tout: sum(rows.filter(function (r) { return r.kind === 'out'; })) });
   }
   if (rvMode === 'who') inKeys = WHO.filter(function (w) { return inKeys.indexOf(w) >= 0; });
-  else inKeys.sort(function (a, b) { return IN_SUG.indexOf(a) - IN_SUG.indexOf(b); });
-  var cin = function (k) { return rvMode === 'who' ? WHO_C[k] : colorIn(k); };
+  else inKeys = IN_GROUPS.map(function (g) { return g.l; }).filter(function (l) { return inKeys.indexOf(l) >= 0; });
+  var cin = function (k) { return rvMode === 'who' ? WHO_C[k] : (IN_GROUPS.find(function (g) { return g.l === k; }) || IN_GROUPS[3]).c; };
   var has = months.filter(function (x) { return x.n; });
   $('aN').textContent = has.length + '개월 기록';
   $('aIn').textContent = has.length ? man(sum(has.map(function (x) { return { amt: x.tin }; })) / has.length) : '–';
@@ -649,7 +649,12 @@ function renderYear() {
     GROUPS.map(function (g) { return '<span><i style="background:' + g.c + '"></i>' + g.l + '</span>'; }).join('') + '<span><i style="background:#ff6b00;height:2px;vertical-align:3px"></i>남은 돈</span>';
   renderOdd();
 }
-$('rv').addEventListener('click', function (e) { var h = e.target.closest('[data-ym]'); if (!h) return; cur = h.dataset.ym; ST.ym = cur; tab = 'flow'; ST.tab = tab; open = {}; saveUi(); render(); window.scrollTo(0, 0); });
+// 연간 막대를 누르면 월별 탭에서 그 달(1일~말일) 흐름도로
+$('rv').addEventListener('click', function (e) {
+  var h = e.target.closest('[data-ym]'); if (!h) return;
+  var a = dnum(h.dataset.ym + '-01'), z = dnum(addM(h.dataset.ym, 1) + '-01') - 1;
+  rv.end = z; rv.len = z - a + 1; tab = 'river'; ST.tab = tab; saveUi(); render(); window.scrollTo(0, 0);
+});
 $('rvMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; rvMode = b.dataset.v; ST.rv = rvMode; saveUi(); renderYear(); });
 $('yPrev').onclick = function () { year--; renderYear(); };
 $('yNext').onclick = function () { year++; renderYear(); };
