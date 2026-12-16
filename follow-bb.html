@@ -682,11 +682,6 @@ tr.drag-over { border-top: 2px solid var(--accent); }
           <span class="port-cell-key">시드머니 ₩</span>
           <input class="port-input-blue" inputmode="tel" id="port-my-seed" type="text" placeholder="0" oninput="onPortInput(this,'port-my-seed')" />
         </div>
-        <div class="port-cell port-cell-empty"><span>-</span><span>-</span></div>
-        <div class="port-cell port-cell-highlight">
-          <span class="port-cell-key">자유종목 ₩</span>
-          <span class="port-calc" id="port-free">-</span>
-        </div>
       </div>
     </div>
   </div>
@@ -828,8 +823,8 @@ function calcPort() {
   document.getElementById('port-my-total').textContent     = fmt(myTotal);
   document.getElementById('port-my-cash').textContent      = fmt(myCash);
   document.getElementById('port-my-stock').textContent     = fmt(myStock);
-  document.getElementById('port-free').textContent         = fmt(free);
-  document.getElementById('port-free').style.color = free < 0 ? 'var(--red)' : 'var(--green)';
+  var pf = document.getElementById('port-free'); // 자유종목 행은 삭제됨
+  if (pf) { pf.textContent = fmt(free); pf.style.color = free < 0 ? 'var(--red)' : 'var(--green)'; }
   savePortData();
 }
 
