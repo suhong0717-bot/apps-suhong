@@ -385,6 +385,7 @@ function renderRiver() {
   }).join('') : '<div class="empty">이 기간에는 기록이 없어요</div>';
 }
 
+var MERGE_AT = Infinity; // 이 건수를 넘으면 유형별로 합침 (지금은 제한 없음: 항상 하나하나)
 function drawRiver(start, end, evs) {
   var el = $('river');
   if (!anchor) { el.innerHTML = '<div class="empty">통장 잔고를 한 번 넣어 주시면<br>기간별 돈의 길을 그릴 수 있어요</div>'; return; }
@@ -392,7 +393,7 @@ function drawRiver(start, end, evs) {
   var ins = evs.filter(function (r) { return r.kind === 'in'; }), outs = evs.filter(function (r) { return r.kind === 'out'; });
   // 왼쪽: 들어온 돈(날짜순) + 시작일 잔고 / 오른쪽: 마지막 날 잔고 + 나간 돈(날짜순)
   function nodesOf(list, isIn) {
-    if (list.length <= 7) return list.map(function (r) { return { l: r.name, v: r.amt, c: isIn ? inG(r.grp).c : grp(r.grp).c, sub: md(itemN(r)), id: r.id }; });
+    if (list.length <= MERGE_AT) return list.map(function (r) { return { l: r.name, v: r.amt, c: isIn ? inG(r.grp).c : grp(r.grp).c, sub: md(itemN(r)), id: r.id }; });
     // 많으면 묶어서 (수입은 이름별, 지출은 묶음별)
     var m = {}, o = [];
     list.forEach(function (r) {
