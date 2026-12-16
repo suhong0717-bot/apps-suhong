@@ -68,6 +68,9 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .ov{display:block;width:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .per{display:flex;gap:6px;padding:8px 12px 4px}
 .per button{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:11px;font-family:'IBM Plex Mono',monospace !important;letter-spacing:-.02em;padding:6px 0;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
+.per button.fut{border-style:dashed}
+.per{gap:5px}
+.per button{font-size:10.5px !important}
 .per button.on{border-color:var(--accent);color:var(--accent);background:rgba(255,107,0,.08)}
 .balbox{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border);background:rgba(255,107,0,.04)}
 .pd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px dashed var(--border)}
@@ -333,6 +336,8 @@ function presets() {
   var o = [];
   [-2, -1].forEach(function (k) { var a = c21(k), b = c21(k + 1) - 1; o.push({ k: 'c' + k, l: f(a) + '-' + f(b), a: a, b: b }); });
   o.push({ k: 'cyc', l: f(c21(0)) + '-오늘', a: c21(0), b: t });
+  // 다음 주기: 미리 넣어 둔 예정 수입·지출로 잔고를 예상
+  o.push({ k: 'next', l: f(c21(1)) + '-' + f(c21(2) - 1), a: c21(1), b: c21(2) - 1, fut: 1 });
   return o;
 }
 function setPreset(k) { var p = presets().find(function (x) { return x.k === k; }) || presets()[2]; rv.end = p.b; rv.len = p.b - p.a + 1; ST.rper = p.k; saveUi(); }
@@ -341,12 +346,12 @@ function lastN() { var t = todayN(); data.forEach(function (r) { t = Math.max(t,
 function firstN() { var t = todayN() - 120; data.forEach(function (r) { t = Math.min(t, itemN(r)); }); if (anchor) t = Math.min(t, dnum(anchor.date)); return t; }
 
 function renderRiver() {
-  if (rv.end == null) setPreset(ST.rper || 'cyc');
+  if (rv.end == null) setPreset('cyc'); // 처음 열면 항상 이번 주기
   var end = rv.end, start = end - rv.len;
-  $('rPer').innerHTML = presets().map(function (p) { return '<button data-k="' + p.k + '" class="' + (p.b === end && p.b - p.a + 1 === rv.len ? 'on' : '') + '">' + p.l + '</button>'; }).join('');
+  $('rPer').innerHTML = presets().map(function (p) { return '<button data-k="' + p.k + '" class="' + (p.b === end && p.b - p.a + 1 === rv.len ? 'on' : '') + (p.fut ? ' fut' : '') + '">' + p.l + '</button>'; }).join('');
   $('rBalBox').hidden = !!anchor && !rv.editBal;
   if (!anchor && !$('bDate').value) $('bDate').value = diso(todayN());
-  $('rRange').textContent = md(start + 1) + ' – ' + md(end);
+  $('rRange').textContent = md(start + 1) + ' – ' + md(end) + (end > todayN() ? ' · 예상' : '');
   var evs = data.filter(function (r) { var t = itemN(r); return t > start && t <= end; })
     .sort(function (a, b) { return itemN(a) - itemN(b) || (a.kind === 'in' ? -1 : 1); });
   var tin = sum(evs.filter(function (r) { return r.kind === 'in'; })), tout = sum(evs.filter(function (r) { return r.kind === 'out'; }));
@@ -380,7 +385,7 @@ function drawRiver(start, end, evs) {
     return o;
   }
   var Lc = nodesOf(ins, true), Rc = nodesOf(outs, false);
-  var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + ' 잔고', v: Math.max(0, E), c: '#ff6b00', wall: 1 };
+  var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + (end > todayN() ? ' 예상 잔고' : ' 잔고'), v: Math.max(0, E), c: '#ff6b00', wall: 1 };
   // 왼쪽: 시작 잔고가 맨 위, 그 아래로 들어온 돈이 날짜순으로 더해짐 / 오른쪽: 나간 돈이 날짜순으로 위에서부터, 맨 아래 남은 잔고
   Lc.unshift(sN); Rc.push(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
