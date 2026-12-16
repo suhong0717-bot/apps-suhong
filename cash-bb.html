@@ -409,9 +409,13 @@ function drawRiver(start, end, evs) {
   // 왼쪽: 시작 잔고가 맨 위, 그 아래로 들어온 돈이 날짜순으로 더해짐 / 오른쪽: 나간 돈이 날짜순으로 위에서부터, 맨 아래 남은 잔고
   Lc.unshift(sN); Rc.push(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
-  var W = 360, nw = 10, xL = 2, xM = 176, xR = W - nw - 2, gap = 8, BAR = 300, SLOT = 30;
-  function lay(col) { col.forEach(function (n) { n.h = Math.max(2, n.v / tot * BAR); }); return col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap; }
-  var H = Math.max(lay(Lc), lay(Rc), BAR) + 6;
+  // 높이 고정(FIX). 항목이 많아 넘치면 스크롤 대신 칸 간격·글자를 줄여서 그 안에 맞춤
+  var W = 360, nw = 10, xL = 2, xM = 176, xR = W - nw - 2, gap = 8, BAR = 300, SLOT = 30, FIX = 470;
+  function lay(col) { col.forEach(function (n) { n.h = Math.max(1.5, n.v / tot * BAR); }); return col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap; }
+  for (var guard = 0; guard < 200 && Math.max(lay(Lc), lay(Rc)) > FIX - 6; guard++) {
+    if (SLOT > 7) { SLOT--; gap = Math.max(2, Math.round(SLOT * .27)); } else if (BAR > 120) BAR -= 6; else break;
+  }
+  var H = FIX;
   function place(col) { var tt = col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap, y = (H - tt) / 2; col.forEach(function (n) { var sl = Math.max(n.h + gap, SLOT); n.y = y + (sl - gap - n.h) / 2; y += sl; }); }
   place(Lc); place(Rc);
   var mh = tot / tot * BAR, my = (H - mh) / 2; // 가운데 통장 기둥
@@ -427,7 +431,12 @@ function drawRiver(start, end, evs) {
   s += '<rect x="' + xM + '" y="' + my + '" width="' + nw + '" height="' + mh + '" fill="#ff6b00"/>';
   s += '<text x="' + (xM + nw / 2) + '" y="' + (my - 6) + '" text-anchor="middle" font-size="10" fill="#ff6b00" font-family="IBM Plex Mono,monospace">통장</text>';
   function lbl(n, x, an) {
-    var cy = n.y + n.h / 2, big = n.wall;
+    var cy = n.y + n.h / 2, big = n.wall, sl = Math.max(n.h + gap, SLOT);
+    if (!big && sl < 26) { // 찌부 모드: 한 줄로, 칸 높이에 맞춰 글자 줄임
+      var fs = Math.max(6, Math.min(10.5, sl - 3));
+      return '<text x="' + x + '" y="' + (cy + fs * .36) + '" font-size="' + fs + '" fill="#e8eaf0" text-anchor="' + an + '">' + esc(n.l) +
+        ' <tspan fill="#a0a8b8" font-family="IBM Plex Mono,monospace" font-size="' + Math.max(5.5, fs - 1) + '">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</tspan></text>';
+    }
     return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="' + (big ? 10 : 11.5) + '" fill="' + (big ? '#ffb27a' : '#e8eaf0') + '" text-anchor="' + an + '"' + (big ? ' font-family="IBM Plex Mono,monospace"' : '') + '>' + esc(n.l) + '</text>' +
       '<text x="' + x + '" y="' + (cy + 12) + '" font-size="' + (big ? 12.5 : 10) + '" fill="' + (big ? '#fff' : '#a0a8b8') + '"' + (big ? ' font-weight="700"' : '') + ' text-anchor="' + an + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</text>';
   }
