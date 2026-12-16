@@ -218,7 +218,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     </div></div>
     <div class="card">
       <div class="hd"><span class="tag">YEAR</span><b>한 해의 들고 남</b><span class="r">위 수입 · 아래 지출 · 선 남은 돈</span></div>
-      <div class="chips" id="rvMode"><button data-v="name">범주별</button><button data-v="who">사람별</button></div>
+      <div class="chips" id="rvMode" hidden><button data-v="name">범주별</button></div>
       <div class="rv" id="rv"></div>
       <div class="legend" id="rvLeg"></div>
     </div>
@@ -244,7 +244,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     </div>
     <div class="qamt" id="fQuick"><button type="button" data-a="1000000">+100만</button><button type="button" data-a="100000">+10만</button><button type="button" data-a="10000">+1만</button><button type="button" data-a="0" class="clr">지우기</button></div>
     <span class="hint" id="fAmtHint"></span>
-    <div class="fld"><label>누구</label><div class="opts" id="fWho"></div></div>
+    <div class="fld" hidden><label>누구</label><div class="opts" id="fWho"></div></div>
     <div class="fld"><label>메모 (선택)</label><input type="text" id="fMemo" placeholder="예: 결혼식 3건"></div>
     <div class="err" id="fErr"></div>
     <div class="btns">
@@ -306,7 +306,7 @@ function sum(list) { return list.reduce(function (a, r) { return a + r.amt; }, 0
 function ofM(ym) { return data.filter(function (r) { return r.ym === ym; }); }
 var ST = (function () { try { return JSON.parse(localStorage.getItem('cashflow-ui')) || {}; } catch (e) { return {}; } })();
 function saveUi() { try { localStorage.setItem('cashflow-ui', JSON.stringify(ST)); } catch (e) {} }
-var cur = ST.ym || nowYm(), tab = ST.tab === 'year' ? 'year' : 'river', rvMode = ST.rv || 'name', open = {};
+var cur = ST.ym || nowYm(), tab = ST.tab === 'year' ? 'year' : 'river', rvMode = 'name', open = {};
 
 /* 수입원 색: 이름별로 고정 (모든 달에서 같은 색) */
 var inColor = {};
@@ -380,7 +380,7 @@ function renderRiver() {
   drawRiver(start, end, evs);
   $('rList').innerHTML = evs.length ? evs.slice().reverse().map(function (r) {
     var g = r.kind === 'in' ? inG(r.grp) : grp(r.grp);
-    return '<div class="it" data-id="' + r.id + '" style="padding-left:12px"><span class="dt">' + md(itemN(r)) + '</span><i style="width:8px;height:8px;flex:none;background:' + g.c + '"></i><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
+    return '<div class="it" data-id="' + r.id + '" style="padding-left:12px"><span class="dt">' + md(itemN(r)) + '</span><i style="width:8px;height:8px;flex:none;background:' + g.c + '"></i><div class="m"><span>' + esc(r.name) + '</span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
       '<span class="a ' + (r.kind === 'in' ? 'g' : 'rd') + '">' + (r.kind === 'in' ? '+' : '-') + man(r.amt) + '</span></div>';
   }).join('') : '<div class="empty">이 기간에는 기록이 없어요</div>';
 }
@@ -574,7 +574,7 @@ function renderList(ins, outs) {
   el.innerHTML = blocks.map(function (b) {
     var t = sum(b.rows), isOpen = b.id === 'in' ? open['in'] !== false : !!open[b.id];
     var items = isOpen ? b.rows.slice().sort(function (x, y) { return dayOf(x) - dayOf(y) || y.amt - x.amt; }).map(function (r) {
-      return '<div class="it" data-id="' + r.id + '"><span class="dt">' + (r.day ? r.day + '일' : '') + '</span><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
+      return '<div class="it" data-id="' + r.id + '"><span class="dt">' + (r.day ? r.day + '일' : '') + '</span><div class="m"><span>' + esc(r.name) + '</span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
         '<span class="a ' + (r.kind === 'in' ? 'g' : '') + '">' + man(r.amt) + '<small>' + r.amt.toLocaleString('ko-KR') + '원</small></span></div>';
     }).join('') : '';
     return '<div class="grp' + (isOpen && b.id !== 'in' ? ' hl' : '') + '" data-g="' + b.id + '"><div class="gh" data-tg="' + b.id + '"><i style="background:' + b.c + '"></i><b>' + b.l + '</b><span class="pc">' + (b.id === 'in' ? b.rows.length + '건' : sum(ins) ? '수입의 ' + Math.round(t / tin * 100) + '%' : '') + '</span><span class="s ' + (b.id === 'in' ? 'g' : '') + '">' + man(t) + '</span><span class="cv">' + (isOpen ? '▾' : '▸') + '</span></div>' + items + '</div>';
