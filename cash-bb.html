@@ -236,7 +236,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
   <div class="sheet-in">
     <h3><span id="sheetTitle">새 항목</span><button onclick="closeSheet()">×</button></h3>
     <div class="seg" id="fKind"><button type="button" data-v="in">＋ 들어온 돈</button><button type="button" data-v="out">− 나간 돈</button></div>
-    <div class="fld" id="fGrpWrap"><label>어디로 나갔나</label><div class="opts" id="fGrp"></div></div>
+    <div class="fld" id="fGrpWrap"><label id="fGrpLbl">어디로 나갔나</label><div class="opts" id="fGrp"></div></div>
     <div class="fld"><label>항목 이름</label><input type="text" id="fName" placeholder="예: 식비"><div class="opts sug" id="fSug"></div></div>
     <div class="row2">
       <div class="fld"><label>금액 (원)</label><input type="tel" inputmode="numeric" id="fAmt" placeholder="예: 1,300,000"></div>
@@ -267,6 +267,15 @@ var GROUPS = [
   { id: 'save', l: '저축·투자', c: '#ff9a4d', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
 ];
 var IN_SUG = ['남편 급여', '아내 급여', '성과급', '육아휴직 급여', '부수입', '이자·배당', '축의·용돈', '기타'];
+// 들어온 돈 범주 (나간 돈의 '어디로 나갔나'처럼)
+var IN_GROUPS = [
+  { id: 'ih', l: '남편 급여', c: '#00c851', sug: ['남편 급여', '성과급'] },
+  { id: 'iw', l: '아내 급여', c: '#f4a7c6', sug: ['아내 급여', '육아휴직 급여'] },
+  { id: 'ik', l: '육아 수당', c: '#8cc4ff', sug: ['부모급여', '아동수당', '육아 수당'] },
+  { id: 'ie', l: '기타', c: '#7a9a88', sug: ['이자·배당', '축의·용돈', '부수입', '기타'] }
+];
+function inG(id) { return IN_GROUPS.find(function (g) { return g.id === id; }) || IN_GROUPS[3]; }
+function guessIn(name) { return /남편|수홍|성과급/.test(name) ? 'ih' : /아내|육아휴직/.test(name) ? 'iw' : /수당|부모급여|아동/.test(name) ? 'ik' : 'ie'; }
 var WHO = ['남편', '아내', '공동'];
 var WHO_C = { '남편': '#3dd6b0', '아내': '#ff7eb6', '공동': '#a0a8b8' };
 var IN_C = ['#00c851', '#3dd6b0', '#7ee2a8', '#2e9e62', '#b5f0c9', '#5fd18e', '#1f7a4d', '#c8f2d8'];
@@ -274,6 +283,8 @@ var IN_C = ['#00c851', '#3dd6b0', '#7ee2a8', '#2e9e62', '#b5f0c9', '#5fd18e', '#
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
 var data = load();
+// 예전 수입 기록에 범주가 없으면 이름으로 추정해서 채움
+(function () { var ch = 0; data.forEach(function (r) { if (r.kind === 'in' && !/^i[hwke]$/.test(r.grp || '')) { r.grp = guessIn(r.name || ''); ch = 1; } }); if (ch) save(); })();
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -294,6 +305,8 @@ var cur = ST.ym || nowYm(), tab = ST.tab === 'flow' ? 'flow' : 'river', rvMode =
 /* 수입원 색: 이름별로 고정 (모든 달에서 같은 색) */
 var inColor = {};
 function colorIn(name) {
+  var r = data.slice().reverse().find(function (x) { return x.kind === 'in' && x.name === name; });
+  if (r) return inG(r.grp).c;
   if (!inColor[name]) {
     var names = []; data.forEach(function (r) { if (r.kind === 'in' && names.indexOf(r.name) < 0) names.push(r.name); });
     names.sort(function (a, b) { return IN_SUG.indexOf(a) - IN_SUG.indexOf(b); });
@@ -360,7 +373,7 @@ function renderRiver() {
   else $('rChg').textContent = man(tin - tout, true);
   drawRiver(start, end, evs);
   $('rList').innerHTML = evs.length ? evs.slice().reverse().map(function (r) {
-    var g = r.kind === 'in' ? { c: colorIn(r.name), l: '들어온 돈' } : grp(r.grp);
+    var g = r.kind === 'in' ? inG(r.grp) : grp(r.grp);
     return '<div class="it" data-id="' + r.id + '" style="padding-left:12px"><span class="dt">' + md(itemN(r)) + '</span><i style="width:8px;height:8px;flex:none;background:' + g.c + '"></i><div class="m"><span>' + esc(r.name) + '<span class="who">' + esc(r.who) + '</span></span>' + (r.memo ? '<small>' + esc(r.memo) + '</small>' : '') + '</div>' +
       '<span class="a ' + (r.kind === 'in' ? 'g' : 'rd') + '">' + (r.kind === 'in' ? '+' : '-') + man(r.amt) + '</span></div>';
   }).join('') : '<div class="empty">이 기간에는 기록이 없어요</div>';
@@ -373,12 +386,12 @@ function drawRiver(start, end, evs) {
   var ins = evs.filter(function (r) { return r.kind === 'in'; }), outs = evs.filter(function (r) { return r.kind === 'out'; });
   // 왼쪽: 들어온 돈(날짜순) + 시작일 잔고 / 오른쪽: 마지막 날 잔고 + 나간 돈(날짜순)
   function nodesOf(list, isIn) {
-    if (list.length <= 7) return list.map(function (r) { return { l: r.name, v: r.amt, c: isIn ? colorIn(r.name) : grp(r.grp).c, sub: md(itemN(r)), id: r.id }; });
+    if (list.length <= 7) return list.map(function (r) { return { l: r.name, v: r.amt, c: isIn ? inG(r.grp).c : grp(r.grp).c, sub: md(itemN(r)), id: r.id }; });
     // 많으면 묶어서 (수입은 이름별, 지출은 묶음별)
     var m = {}, o = [];
     list.forEach(function (r) {
-      var k = isIn ? r.name : r.grp;
-      if (!m[k]) { m[k] = { l: isIn ? r.name : grp(r.grp).l, v: 0, c: isIn ? colorIn(r.name) : grp(r.grp).c, n: 0, d0: itemN(r), g: isIn ? null : r.grp }; o.push(m[k]); }
+      var k = r.grp, G = isIn ? inG(r.grp) : grp(r.grp);
+      if (!m[k]) { m[k] = { l: G.l, v: 0, c: G.c, n: 0, d0: itemN(r), g: isIn ? null : r.grp }; o.push(m[k]); }
       m[k].v += r.amt; m[k].n++;
     });
     o.forEach(function (x) { x.sub = x.n > 1 ? x.n + '건' : md(x.d0); });
@@ -462,7 +475,7 @@ function drawSankey(ins, outs) {
   if (!ins.length && !outs.length) { el.innerHTML = '<div class="empty">이 달은 아직 비어 있어요</div>'; return; }
   // 왼쪽: 수입원 (이름별 합)
   var L = [], byName = {};
-  ins.forEach(function (r) { if (!byName[r.name]) { byName[r.name] = { l: r.name, v: 0, c: colorIn(r.name) }; L.push(byName[r.name]); } byName[r.name].v += r.amt; });
+  ins.forEach(function (r) { var G = inG(r.grp); if (!byName[G.id]) { byName[G.id] = { l: G.l, v: 0, c: G.c }; L.push(byName[G.id]); } byName[G.id].v += r.amt; });
   L.sort(function (a, b) { return b.v - a.v; });
   var tin = sum(ins), tout = sum(outs);
   if (tout > tin) L.push({ l: '모아둔 돈에서', v: tout - tin, c: '#556070', dash: 1 });
@@ -652,18 +665,18 @@ function renderOdd() {
 var editId = null, f = {}, delArmed = false;
 function paint() {
   document.querySelectorAll('#fKind button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === f.kind); });
-  $('fGrpWrap').hidden = f.kind !== 'out';
-  $('fGrp').innerHTML = GROUPS.map(function (g) { return '<button type="button" data-v="' + g.id + '" class="' + (f.grp === g.id ? 'on' : '') + '"><i style="display:inline-block;width:8px;height:8px;background:' + g.c + ';margin-right:5px"></i>' + g.l + '</button>'; }).join('');
+  $('fGrpLbl').textContent = f.kind === 'in' ? '어디서 들어왔나' : '어디로 나갔나';
+  $('fGrp').innerHTML = (f.kind === 'in' ? IN_GROUPS : GROUPS).map(function (g) { return '<button type="button" data-v="' + g.id + '" class="' + (f.grp === g.id ? 'on' : '') + '"><i style="display:inline-block;width:8px;height:8px;background:' + g.c + ';margin-right:5px"></i>' + g.l + '</button>'; }).join('');
   $('fWho').innerHTML = WHO.map(function (w) { return '<button type="button" data-v="' + w + '" class="' + (f.who === w ? 'on' : '') + '">' + w + '</button>'; }).join('');
   // 추천 이름: 기본 + 예전에 쓴 이름
-  var base = f.kind === 'in' ? IN_SUG.slice() : grp(f.grp).sug.slice();
-  data.forEach(function (r) { if (r.kind === f.kind && (f.kind === 'in' || r.grp === f.grp) && base.indexOf(r.name) < 0) base.push(r.name); });
+  var base = (f.kind === 'in' ? inG(f.grp) : grp(f.grp)).sug.slice();
+  data.forEach(function (r) { if (r.kind === f.kind && r.grp === f.grp && base.indexOf(r.name) < 0) base.push(r.name); });
   $('fSug').innerHTML = base.map(function (n) { return '<button type="button" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('');
   var a = Number($('fAmt').value.replace(/[^0-9]/g, ''));
   $('fAmtHint').textContent = a ? '= ' + man(a) + '원' : '';
 }
-$('fKind').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.kind = b.dataset.v; paint(); } });
-$('fGrp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.grp = b.dataset.v; paint(); } });
+$('fKind').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && f.kind !== b.dataset.v) { f.kind = b.dataset.v; f.grp = f.kind === 'in' ? 'ih' : 'life'; paint(); } });
+$('fGrp').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.grp = b.dataset.v; if (f.grp === 'ih') f.who = '남편'; else if (f.grp === 'iw') f.who = '아내'; paint(); } });
 $('fWho').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { f.who = b.dataset.v; paint(); } });
 $('fSug').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
@@ -689,7 +702,7 @@ function openSheet(id, pre) {
   var td = new Date(); td.setMinutes(td.getMinutes() - td.getTimezoneOffset()); td = td.toISOString().slice(0, 10);
   $('fYm').value = r ? r.ym + '-' + String(r.day || 1).padStart(2, '0') : (td.slice(0, 7) === cur ? td : cur + '-01');
   $('fMemo').value = r ? r.memo || '' : '';
-  f = { kind: r ? r.kind : 'out', grp: r ? r.grp || 'life' : 'life', who: r ? r.who : '공동' };
+  f = { kind: r ? r.kind : 'out', grp: r ? r.grp || (r.kind === 'in' ? 'ie' : 'life') : 'life', who: r ? r.who : '공동' };
   var del = $('fDel'); del.hidden = !id; del.textContent = '삭제';
   $('fErr').textContent = '';
   paint();
@@ -707,7 +720,7 @@ $('fSave').onclick = function () {
   if (!name) { $('fErr').textContent = '항목 이름을 넣어 주세요'; return; }
   if (!amt) { $('fErr').textContent = '금액을 넣어 주세요'; return; }
   if (!dt) { $('fErr').textContent = '날짜를 골라 주세요'; return; }
-  var rec = { ym: ym, day: +dt.slice(8, 10), kind: f.kind, grp: f.kind === 'out' ? f.grp : '', name: name, who: f.who, amt: amt, memo: $('fMemo').value.trim() };
+  var rec = { ym: ym, day: +dt.slice(8, 10), kind: f.kind, grp: f.grp, name: name, who: f.who, amt: amt, memo: $('fMemo').value.trim() };
   if (editId) Object.assign(data.find(function (x) { return x.id === editId; }), rec);
   else { rec.id = Date.now().toString(36); data.push(rec); }
   save(); closeSheet(); render();
@@ -747,7 +760,7 @@ $('pendList').addEventListener('click', function (e) {
   // 같은 이름으로 예전에 기록한 게 있으면 그 묶음·이름·누구를 그대로 추천
   var prev = data.slice().reverse().find(function (r) { return r.kind === x.kind && (r.memo === x.who || r.name === x.who) && x.who; });
   var d = x.date.slice(0, 10);
-  openSheet(null, { pid: x.id, kind: x.kind, grp: prev ? prev.grp : 'life', name: prev ? prev.name : (x.who || (x.kind === 'in' ? '' : '')), who: prev ? prev.who : '공동', amt: x.amt, ym: d.slice(0, 7), day: +d.slice(8, 10), memo: x.who || '' });
+  openSheet(null, { pid: x.id, kind: x.kind, grp: prev ? prev.grp : (x.kind === 'in' ? 'ie' : 'life'), name: prev ? prev.name : (x.who || (x.kind === 'in' ? '' : '')), who: prev ? prev.who : '공동', amt: x.amt, ym: d.slice(0, 7), day: +d.slice(8, 10), memo: x.who || '' });
 });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) loadPend(); });
 loadPend();
