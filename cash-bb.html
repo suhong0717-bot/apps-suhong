@@ -410,7 +410,7 @@ function drawRiver(start, end, evs) {
   Lc.unshift(sN); Rc.push(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
   // 높이 고정(FIX). 항목이 많아 넘치면 스크롤 대신 칸 간격·글자를 줄여서 그 안에 맞춤
-  var W = 360, nw = 10, xL = 2, xM = 176, xR = W - nw - 2, gap = 8, BAR = 300, SLOT = 30, FIX = 470;
+  var W = 360, nw = 10, xL = 2, xM = 176, xR = W - nw - 2, gap = 8, BAR = 300, SLOT = 30, FIX = 420;
   function lay(col) { col.forEach(function (n) { n.h = Math.max(1.5, n.v / tot * BAR); }); return col.reduce(function (a, n) { return a + Math.max(n.h + gap, SLOT); }, 0) - gap; }
   for (var guard = 0; guard < 200 && Math.max(lay(Lc), lay(Rc)) > FIX - 6; guard++) {
     if (SLOT > 7) { SLOT--; gap = Math.max(2, Math.round(SLOT * .27)); } else if (BAR > 120) BAR -= 6; else break;
