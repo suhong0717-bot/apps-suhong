@@ -2,10 +2,11 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v10.78';
+  var VERSION = 'v10.79';
 
   var LOG = {
     index: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.60', '자금 흐름 잔고 백업 추가'],
       ['v10.58', '부부 자금 흐름 앱 추가'],
       ['v10.34', '백업에 보유 종목 알림 추가'],
@@ -22,6 +23,7 @@
       ['v08.07', '초기 출시']
     ],
     follow: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.78', '포트폴리오 요약에서 자유종목 행 삭제'],
       ['v10.28', '페이지 확대 막기'],
       ['v10.19', '화면 확대 고정'],
@@ -33,6 +35,7 @@
       ['v08.07q', '뒤로가기 팝업']
     ],
     asset: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.28', '페이지 확대 막기'],
       ['v10.19', '화면 확대 고정'],
       ['v10.13', '상단 중복 제목·날짜 제거'],
@@ -52,6 +55,7 @@
       ['v08.07', '초기 출시']
     ],
     stock: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.65', '갱신 정보 두 줄로 (환율 굵게), 정규장·시간외 버튼 줄넘김 수정'],
       ['v10.57', '불러오기 속도 개선 (다리 v6: 5건씩 동시 조회·장 마감 후 시세 저장), 걸린 시간 표시, 미관심 종목 일괄 추가'],
       ['v10.56', '보유 목록을 볼 땐 이평선·신호에 관심 종목을 빼고 보여줌'],
@@ -102,10 +106,12 @@
       ['v10.58', '초기 출시 (흐름도 · 월별)']
     ],
     gift: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.31', '한도 계산을 증여일 기준 10년 합산 방식으로 변경'],
       ['v10.30', '초기 출시']
     ],
     medical: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.28', '페이지 확대 막기'],
       ['v10.27', '상태에 무시 추가, 보험·회사 미청구 필터'],
       ['v10.26', '카드내역 매칭 신규 5건'],
@@ -117,6 +123,7 @@
       ['v10.20', '초기 출시']
     ],
     wedding: [
+      ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.28', '페이지 확대 막기'],
       ['v10.19', '화면 확대 고정'],
       ['v10.11', '검은 바탕으로 통일'],
@@ -186,7 +193,45 @@
     // 두 번 탭 확대는 위 touch-action 설정으로 막힘 (버튼 연속 탭은 그대로 동작)
   }
 
-  function init() { apply(); fixBack(); }
+  /* 휴대폰 '뒤로' = 열려 있는 팝업(입력창·상세창)만 닫기. 앱이 꺼지지 않게.
+     팝업이 열리면 기록을 한 칸 쌓고, 뒤로를 누르면 그 팝업의 닫기 함수를 부름.
+     ×·취소·저장으로 닫으면 쌓았던 칸을 되돌림. 팝업 → 다른 팝업으로 바로 넘어가도 순서가 꼬이지 않게 처리 */
+  var POPUPS = {
+    asset:   [['ad-modal-overlay', 'open', 'closeAdModal']],
+    follow:  [['stModalOverlay', '!hidden', 'closeAddModal']],
+    gift:    [['sheet', 'attr', 'closeSheet']],
+    medical: [['sheet', 'attr', 'closeSheet']],
+    stock:   [['maSheet', 'attr', 'closeMA'], ['dSheet', 'attr', 'closeDetail'], ['sheet', 'attr', 'closeWatch']],
+    wedding: [['addFormOverlay', 'open', 'closeAddForm']],
+    index:   [['restoreModal', 'open', 'closeRestoreModal']]
+    // cash(부부 자금 흐름)는 앱 안에서 따로 처리
+  };
+  function backGuard() {
+    var list = POPUPS[page]; if (!list) return;
+    var H = window.history; // 앱에 'history'라는 변수가 따로 있어도 브라우저 기록을 쓰도록
+    var stack = [], pending = 0, queued = 0;
+    function push() { if (pending) queued++; else H.pushState({ bbPopup: 1 }, ''); }
+    window.addEventListener('popstate', function () {
+      if (pending) { pending--; if (!pending) while (queued) { queued--; H.pushState({ bbPopup: 1 }, ''); } return; }
+      var top = stack[stack.length - 1];
+      if (top && top.isOpen()) { top.fromBack = true; try { window[top.close](); } catch (e) { top.fromBack = false; } }
+    });
+    list.forEach(function (d) {
+      var el = document.getElementById(d[0]); if (!el) return;
+      var e = { close: d[2], fromBack: false };
+      e.isOpen = d[1] === 'attr' ? function () { return !el.hidden; } : d[1] === 'open' ? function () { return el.classList.contains('open'); } : function () { return !el.classList.contains('hidden'); };
+      e.was = e.isOpen();
+      new MutationObserver(function () {
+        var now = e.isOpen(); if (now === e.was) return; e.was = now;
+        if (now) { stack.push(e); push(); return; }
+        var i = stack.indexOf(e); if (i >= 0) stack.splice(i, 1);
+        if (e.fromBack) { e.fromBack = false; return; }
+        if (queued) queued--; else { pending++; H.back(); }
+      }).observe(el, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+    });
+  }
+
+  function init() { apply(); fixBack(); backGuard(); }
   blockZoom();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
