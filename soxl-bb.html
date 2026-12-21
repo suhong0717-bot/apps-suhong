@@ -512,6 +512,14 @@ td:first-child { text-align: left; color: var(--fg); }
 
 /* 그래프 위 두 손가락 확대는 그래프만 조절 (페이지 확대 막음), 한 손가락 세로 스크롤은 허용 */
 canvas { touch-action: pan-y; }
+.sx-pd{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px dashed var(--border);font-family:var(--mono)}
+.sx-pd:last-child{border-bottom:0}
+.sx-pd .d{font-size:12px;color:var(--fg);min-width:72px}
+.sx-pd .c{font-size:13px;font-weight:700;color:var(--fg);flex:1}
+.sx-pd button{font-family:var(--mono);font-size:11px;padding:5px 9px;cursor:pointer;background:none;border:1px solid var(--border);color:var(--fg3)}
+.sx-pd button.go{border-color:#ff6b00;color:#ff6b00;background:rgba(255,107,0,.08)}
+.sx-pd.wait{opacity:.45}
+.sx-pd.wait .w{font-size:10px;color:var(--fg3)}
 </style>
 </head>
 <body>
@@ -544,6 +552,16 @@ canvas { touch-action: pan-y; }
         <span style="font-family:var(--mono);font-size:11px;color:var(--fg3);">최근: <span id="sx-last-update" style="color:var(--fg2);">-</span></span>
       </div>
     </div>
+  </div>
+
+  <!-- 입력 대기: 아직 기록 안 한 날의 종가 (주식 모니터링 다리에서 받아옴) -->
+  <div class="bb-card" id="sx-pend" style="margin-bottom:10px;display:none;">
+    <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);">
+      <span class="bb-card-tag">TODO</span>
+      <span style="font-family:var(--mono);font-size:12px;font-weight:700;color:var(--fg);">입력 대기</span>
+      <span id="sx-pend-cnt" style="margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--fg3);"></span>
+    </div>
+    <div id="sx-pend-list"></div>
   </div>
 
   <!-- Price mode -->
@@ -1565,6 +1583,64 @@ function sxDeleteLast() {
   set('sx-b-trade', lastB && lastB.trade != null && lastB.trade !== lastB.close ? lastB.trade : '');
   document.getElementById('sx-delete-msg').textContent = `✓ ${removedDate || '마지막'} 거래를 삭제하고 입력칸에 다시 채웠어요. 고쳐서 추가하기를 누르세요.`;
 }
+
+
+/* ── 입력 대기: 마지막 기록 다음 날부터 어제(미국 마감)까지의 SOXL 종가 ──
+   주식 모니터링 앱의 다리(주소·비밀코드 설정을 같이 씀)에서 일별 종가를 받아, 기록 안 된 날을 위에 띄움.
+   기록은 날짜 순서대로 해야 잔고·평단이 맞아서, 가장 오래된 날만 누를 수 있게 함 */
+var sxCloses = null;
+function sxPendLoad() {
+  var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
+  if (!cfg || !cfg.url) return;
+  var u = cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'pass=' + encodeURIComponent(cfg.pass) + '&action=closes&code=SOXL';
+  fetch(u).then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.d && j.d.length) { sxCloses = j; sxPendRender(); } }).catch(function () {});
+}
+function sxPendItems() {
+  if (!sxCloses) return [];
+  var last = sxA.length ? sxA[sxA.length - 1].date : null; if (!last) return [];
+  var d = sxCloses.d, i = -1;
+  for (var k = d.length - 1; k >= 0; k--) { var md = d[k].slice(4, 6) + '.' + d[k].slice(6, 8); if (md === last) { i = k; break; } }
+  if (i < 0) return []; // 마지막 기록 날짜가 받아온 범위(약 40거래일)보다 오래되면 띄우지 않음
+  var out = [];
+  for (var n = i + 1; n < d.length; n++) out.push({ ymd: d[n], md: d[n].slice(4, 6) + '.' + d[n].slice(6, 8), close: sxCloses.c[n] });
+  return out;
+}
+function sxPendRender() {
+  var items = sxPendItems(), box = document.getElementById('sx-pend');
+  box.style.display = items.length ? '' : 'none';
+  document.getElementById('sx-pend-cnt').textContent = items.length + '일';
+  var W = ['일', '월', '화', '수', '목', '금', '토'];
+  document.getElementById('sx-pend-list').innerHTML = items.map(function (x, k) {
+    var dw = W[new Date(+x.ymd.slice(0, 4), +x.ymd.slice(4, 6) - 1, +x.ymd.slice(6, 8)).getDay()];
+    var head = '<span class="d">' + x.md + ' (' + dw + ')</span><span class="c">' + x.close.toFixed(2) + '</span>';
+    if (k) return '<div class="sx-pd wait">' + head + '<span class="w">순서대로</span></div>';
+    return '<div class="sx-pd">' + head + '<button class="go" onclick="sxPendFill()">매매 입력</button><button onclick="sxPendNone()">매매 없음</button></div>';
+  }).join('');
+}
+// 가장 오래된 대기 항목으로 입력칸 채우기 → A·B 매매만 고르면 됨
+function sxPendFill() {
+  var x = sxPendItems()[0]; if (!x) return;
+  var body = document.getElementById('sx-form-body'); if (body.style.display === 'none') sxToggleForm();
+  document.getElementById('sx-date').value = x.md;
+  document.getElementById('sx-close').value = String(x.close);
+  ['sx-form-error', 'sx-form-success'].forEach(function (id) { document.getElementById(id).textContent = ''; });
+  var cardTop = body.closest('.bb-card').getBoundingClientRect().top + window.scrollY - 60; // 위쪽 고정 막대에 안 가리게
+  window.scrollTo({ top: cardTop, behavior: 'smooth' });
+  setTimeout(function () { var a = document.getElementById('sx-a-type'); if (a) a.focus(); }, 400);
+}
+// 매매 없던 날은 바로 한 줄 추가
+function sxPendNone() {
+  var x = sxPendItems()[0]; if (!x) return;
+  sxA = sxA.concat([sxComputeNewRow({ data: sxA, date: x.md, type: 'none', qty: '', close: x.close, trade: x.close })]);
+  sxB = sxB.concat([sxComputeNewRow({ data: sxB, date: x.md, type: 'none', qty: '', close: x.close, trade: x.close })]);
+  sxSave(); renderSoxl(); sxPendRender();
+}
+(function () {
+  var add = sxAddEntry, del = sxDeleteLast;
+  sxAddEntry = function () { add.apply(this, arguments); sxPendRender(); };
+  sxDeleteLast = function () { del.apply(this, arguments); sxPendRender(); };
+})();
+sxPendLoad();
 
 function toggleVersionPopup(e) {
   e.stopPropagation();

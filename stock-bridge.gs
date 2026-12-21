@@ -30,6 +30,8 @@ function doGet(e) {
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     if (p.action === 'raw') return out(rawCall(p.path, p['in'])); // 진단용: 조회 API만
     // 부부 자금 흐름: 토스 모임통장 알림 받기(MacroDroid) · 대기 목록 · 확인 처리
+    // 속슬 트래커: 한 종목의 지난 일별 종가 (하루 한 번 받아 둔 것 재사용)
+    if (p.action === 'closes') { var ce = [], cc = String(p.code || 'SOXL').toUpperCase(), ch = histAll([cc], ce)[cc] || { d: [], c: [] }; return out({ ok: true, code: cc, d: ch.d.slice(-40), c: ch.c.slice(-40), errors: ce }); }
     if (p.action === 'cashpush') return out(cashPush(p.t, p.b));
     if (p.action === 'cashq') return out(cashList());
     if (p.action === 'cashack') return out(cashAck(String(p.ids || '').split(',')));
