@@ -1633,11 +1633,12 @@ function sxPendNone() {
   var x = sxPendItems()[0]; if (!x) return;
   sxA = sxA.concat([sxComputeNewRow({ data: sxA, date: x.md, type: 'none', qty: '', close: x.close, trade: x.close })]);
   sxB = sxB.concat([sxComputeNewRow({ data: sxB, date: x.md, type: 'none', qty: '', close: x.close, trade: x.close })]);
-  sxSave(); renderSoxl(); sxPendRender();
+  sxSave(); sxSetRange(0); sxPendRender();
 }
 (function () {
   var add = sxAddEntry, del = sxDeleteLast;
-  sxAddEntry = function () { add.apply(this, arguments); sxPendRender(); };
+  // 새 날이 추가되면 그래프를 전체 보기로 되돌림 (예전 범위에 새 날이 빠져 확대된 것처럼 보이던 문제)
+  sxAddEntry = function () { var n0 = sxA.length; add.apply(this, arguments); if (sxA.length > n0) sxSetRange(0); sxPendRender(); };
   sxDeleteLast = function () { del.apply(this, arguments); sxPendRender(); };
 })();
 sxPendLoad();
