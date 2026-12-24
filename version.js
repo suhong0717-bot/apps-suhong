@@ -2,10 +2,11 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v10.81';
+  var VERSION = 'v10.82';
 
   var LOG = {
     index: [
+      ['v10.82', '월간 체크 앱 추가'],
       ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.60', '자금 흐름 잔고 백업 추가'],
       ['v10.58', '부부 자금 흐름 앱 추가'],
@@ -85,6 +86,9 @@
       ['v10.34', '종목 누르면 상세 · 보유 종목 손절가/목표가 알림'],
       ['v10.33', '히트맵 색 변경(상승 연두·하락 빨강), 종목명 기호 제거'],
       ['v10.32', '초기 출시 (나무증권 PLUG 연결)']
+    ],
+    monthly: [
+      ['v10.82', '초기 출시 (달이 아래로 이어지는 목록 · 오늘 줄 · 달마다 체크)']
     ],
     cash: [
       ['v10.77', '누구 입력·사람별 보기 삭제'],
@@ -205,7 +209,8 @@
     medical: [['sheet', 'attr', 'closeSheet']],
     stock:   [['maSheet', 'attr', 'closeMA'], ['dSheet', 'attr', 'closeDetail'], ['sheet', 'attr', 'closeWatch']],
     wedding: [['addFormOverlay', 'open', 'closeAddForm']],
-    index:   [['restoreModal', 'open', 'closeRestoreModal']]
+    index:   [['restoreModal', 'open', 'closeRestoreModal']],
+    monthly: [['sheet', 'attr', 'closeSheet']]
     // cash(부부 자금 흐름)는 앱 안에서 따로 처리
   };
   function backGuard() {
