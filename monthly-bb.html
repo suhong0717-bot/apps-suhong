@@ -164,7 +164,10 @@ function dimOf(v) { return new Date(v.y, v.m + 1, 0).getDate(); }
 function dayIn(t, v) { return Math.min(t.day, dimOf(v)); } // 31일 → 그 달 말일
 
 // 달을 위에서 아래로 쭉 이어 붙임 (지난 달 → 이번 달 → 다음 달 …). 처음엔 이번 달 '오늘' 줄로 스크롤
-var range = { from: -1, to: 3 }; // 이번 달 기준 몇 달 전 ~ 몇 달 후
+// 기록은 2026년 12월부터. 아래로는 오늘 기준 다다음 달까지만
+var START = { y: 2026, m: 11 };
+var minK = (START.y - now.getFullYear()) * 12 + (START.m - now.getMonth()); // 이번 달 기준 2026.12가 몇 달 전인지 (0 이하)
+var range = { from: Math.max(minK, -1), to: 2 }; // 처음엔 지난달(있으면)부터
 function vOf(k) { var d = new Date(now.getFullYear(), now.getMonth() + k, 1); return { y: d.getFullYear(), m: d.getMonth() }; }
 function monthHtml(k) {
   var v = vOf(k), ym = ymOf(v), dim = dimOf(v), done = D.done[ym] || {};
@@ -195,15 +198,14 @@ function render() {
   var h = '';
   for (var k = range.from; k <= range.to; k++) h += monthHtml(k);
   $('months').innerHTML = h;
+  $('moreUp').hidden = range.from <= minK; // 2026.12 이전은 없음
 }
 function nowLine() { return '<div class="nowline" id="nowLine">오늘 ' + (now.getMonth() + 1) + '/' + now.getDate() + ' (' + W[now.getDay()] + ')<i></i></div>'; }
 function goToday(smooth) { var el = $('nowLine'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: smooth ? 'smooth' : 'auto' }); }
-// 아래로 내리면 다음 달을 계속 붙임
-new IntersectionObserver(function (es) { if (es[0].isIntersecting && range.to < 24) { range.to += 2; render(); } }, { rootMargin: '400px' }).observe($('sentinel'));
 // 위로: 이전 달 더 보기 (보던 위치 유지)
 $('moreUp').onclick = function () {
   var first = document.querySelector('.month'), top0 = first ? first.getBoundingClientRect().top : 0;
-  range.from -= 3; render();
+  range.from = Math.max(minK, range.from - 3); render();
   var same = first && document.querySelector('.month[data-ym="' + first.dataset.ym + '"]');
   if (same) window.scrollBy(0, same.getBoundingClientRect().top - top0);
 };
