@@ -2,7 +2,7 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v10.83';
+  var VERSION = 'v10.84';
 
   var LOG = {
     index: [
@@ -88,6 +88,7 @@
       ['v10.32', '초기 출시 (나무증권 PLUG 연결)']
     ],
     monthly: [
+      ['v10.84', '체크박스 작게 · 줄 높이 줄임'],
       ['v10.83', '2026년 12월부터만 · 아래로는 다다음 달까지'],
       ['v10.82', '초기 출시 (달이 아래로 이어지는 목록 · 오늘 줄 · 달마다 체크)']
     ],
@@ -212,6 +213,7 @@
     wedding: [['addFormOverlay', 'open', 'closeAddForm']],
     index:   [['restoreModal', 'open', 'closeRestoreModal']],
     monthly: [
+      ['v10.84', '체크박스 작게 · 줄 높이 줄임'],
       ['v10.83', '2026년 12월부터만 · 아래로는 다다음 달까지'],['sheet', 'attr', 'closeSheet']]
     // cash(부부 자금 흐름)는 앱 안에서 따로 처리
   };
