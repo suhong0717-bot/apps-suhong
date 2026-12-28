@@ -371,6 +371,7 @@ function holdingsOf(prefix) {
     else { h.price = num(o.trdprc); h.prev = num(o.hst_trdprc); if (!fx) fx = num(o.currency_prc); }
   });
   if (!fx && list.some(function (h) { return h.mkt === 'US'; })) { var r3 = call('/gbstock/quote/v1/current', { iem_cd: 'SPY' }); fx = num((r3.Output_0 || {}).currency_prc); }
-  return { ok: true, acct: prefix, ts: new Date().toISOString(), fx: fx, holdings: list };
+  var ks = kr.Output_0 || {}, us = gb.Output_0 || {}; // 예수금: 원화 dca, 달러 fc_dca
+  return { ok: true, acct: prefix, ts: new Date().toISOString(), fx: fx, cashKr: num(ks.dca), cashUs: num(us.fc_dca), holdings: list };
 }
 

@@ -689,6 +689,17 @@ tr.drag-over { border-top: 2px solid var(--accent); }
           <span class="port-cell-key">시드머니 ₩</span>
           <input class="port-input-blue" inputmode="tel" id="port-my-seed" type="text" placeholder="0" oninput="onPortInput(this,'port-my-seed')" />
         </div>
+        <!-- 나무 202-01에서 받아 온 값: 계좌 잔고 = 평가금액 + 예수금, 예수금 = 원화 + 달러(원화 환산) -->
+        <div class="port-cell port-cell-empty"><span>-</span><span>-</span></div>
+        <div class="port-cell">
+          <span class="port-cell-key">계좌 잔고 ₩</span>
+          <span class="port-calc" id="port-my-acct">-</span>
+        </div>
+        <div class="port-cell port-cell-empty"><span>-</span><span>-</span></div>
+        <div class="port-cell">
+          <span class="port-cell-key">예수금 ₩</span>
+          <span class="port-calc" id="port-my-dep" title="">-</span>
+        </div>
       </div>
     </div>
   </div>
@@ -936,6 +947,17 @@ function nhPrices() {
   try { var c = JSON.parse(localStorage.getItem('stock-cache-v1')) || {}; return { q: c.quotes || {}, fx: c.fx || 0, ts: c.ts || '', old: 1 }; } catch (e) { return { q: {}, fx: 0, ts: '', old: 1 }; }
 }
 function nhMan(w) { var m = w / 10000; return (m >= 100 ? Math.round(m).toLocaleString('ko-KR') : m.toFixed(1)) + '만'; }
+// 포트폴리오 요약: 계좌 잔고(평가금액 + 예수금) · 예수금(원화 + 달러×환율). 평가금액은 계좌 전체 종목 현재가 × 수량
+function nhAcctRender(j) {
+  var fx = j.fx || nhPrices().fx || 0, ev = 0;
+  (j.holdings || []).forEach(function (h) { var p = h.price || ((nhPrices().q[h.code] || {}).price) || 0; ev += p * h.qty * (h.mkt === 'US' ? fx : 1); });
+  var kr = j.cashKr || 0, us = j.cashUs || 0, dep = kr + us * fx;
+  var f = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
+  document.getElementById('port-my-acct').textContent = f(ev + dep);
+  var d = document.getElementById('port-my-dep');
+  d.textContent = f(dep);
+  d.title = '원화 ' + f(kr) + ' + $' + us.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
 function nhSync(manual) {
   var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
   var info = document.getElementById('nhSyncInfo');
@@ -955,6 +977,7 @@ function nhSync(manual) {
     var extra = (j.holdings || []).filter(function (h) { return !used[h.code]; }).map(function (h) { return h.name + ' ' + h.qty; });
     nhHold = j.holdings || [];
     if (j.fx || nhHold.some(function (h) { return h.price; })) { var qq = {}; nhHold.forEach(function (h) { if (h.price) qq[h.code] = { mkt: h.mkt, price: h.price }; }); nhQ = { q: qq, fx: j.fx || 0, ts: j.ts }; }
+    nhAcctRender(j);
     stSaveData(); render();
     var t = new Date(); nhLast = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     var pts = nhPrices().ts, ptxt = !nhPrices().old ? ' · 현재가 같이 받음' : pts ? ' · 시세 ' + (new Date(pts).getMonth() + 1) + '/' + new Date(pts).getDate() + ' ' + String(new Date(pts).getHours()).padStart(2, '0') + ':' + String(new Date(pts).getMinutes()).padStart(2, '0') + ' 기준 (주식 모니터링)' : ' · 시세 없음 (주식 모니터링을 한 번 열어 주세요)';
