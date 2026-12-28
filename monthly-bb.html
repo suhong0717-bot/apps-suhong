@@ -117,6 +117,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 </div>
 
 <div class="wrap" style="padding-bottom:90px">
+  <div id="topPad" style="height:0;margin-top:-12px"></div>
   <button class="more" id="moreUp">▲ 이전 달 보기</button>
   <div id="months"></div>
   <div id="sentinel" style="height:1px"></div>
@@ -201,7 +202,15 @@ function render() {
   $('moreUp').hidden = range.from <= minK; // 2026.12 이전은 없음
 }
 function nowLine() { return '<div class="nowline" id="nowLine">오늘 ' + (now.getMonth() + 1) + '/' + now.getDate() + ' (' + W[now.getDay()] + ')<i></i></div>'; }
-function goToday(smooth) { var el = $('nowLine'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: smooth ? 'smooth' : 'auto' }); }
+// 오늘 줄이 화면 한가운데 오게
+// 맨 위 달이라 위로 올릴 공간이 모자라면 위쪽에 빈 공간을 둬서라도 가운데로
+function goToday(smooth) {
+  var el = $('nowLine'); if (!el) return;
+  $('topPad').style.height = '0px';
+  var r = el.getBoundingClientRect(), want = r.top + window.scrollY - (window.innerHeight - r.height) / 2;
+  if (want < 0) { $('topPad').style.height = (-want) + 'px'; want = 0; }
+  window.scrollTo({ top: want, behavior: smooth ? 'smooth' : 'auto' });
+}
 // 위로: 이전 달 더 보기 (보던 위치 유지)
 $('moreUp').onclick = function () {
   var first = document.querySelector('.month'), top0 = first ? first.getBoundingClientRect().top : 0;
