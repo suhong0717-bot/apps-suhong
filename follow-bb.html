@@ -172,6 +172,16 @@ body {
   text-transform: uppercase;
 }
 .code-tag{display:block;font-family:var(--mono);font-size:9px;color:var(--fg3);margin-top:1px;cursor:pointer}
+.nm-box{margin:8px 12px 4px;border:1px solid var(--border,#252a38);font-size:12px}
+.nm-h{display:flex;align-items:center;gap:6px;padding:7px 10px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--fg3);background:rgba(255,255,255,.02);border-bottom:1px solid var(--border,#252a38)}
+.nm-h b{color:var(--fg,#e8eaf0);font-size:11px}
+.nm-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px dashed var(--border,#252a38);cursor:pointer}
+.nm-row:last-child{border-bottom:0}
+.nm-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm-row .c{font-family:var(--mono);font-size:10px;color:var(--fg3)}
+.nm-row .q{font-family:var(--mono);font-size:11px;color:var(--green,#00c851);min-width:28px;text-align:right}
+.nm-row.sel{background:rgba(255,107,0,.12);outline:1px solid #ff6b00}
+.nm-tip{padding:6px 10px;font-size:10.5px;color:#ff9a4d;font-family:var(--mono)}
 .qty-synced{box-shadow:inset 0 -2px 0 rgba(0,200,81,.6)}
 .bb-card-header-title {
   font-size: 12px;
@@ -725,6 +735,7 @@ tr.drag-over { border-top: 2px solid var(--accent); }
       <button id="nhSyncBtn" onclick="nhSync(true)" style="margin-left:auto;background:none;border:1px solid rgba(255,107,0,.4);color:var(--accent,#ff6b00);font-family:var(--mono);font-size:10px;padding:4px 8px;cursor:pointer">↻ 나무 202-01</button>
     </div>
     <div id="nhSyncInfo" style="padding:6px 12px 0;font-family:var(--mono);font-size:10px;color:var(--fg3);line-height:1.6"></div>
+    <div id="nhMatch" style="display:none"></div>
     <div style="padding:4px 0 0;">
       <div class="table-outer">
         <table>
@@ -918,7 +929,32 @@ function editCode(id) {
   if (v === null) return;
   s.code = v.trim().toUpperCase(); stSaveData(); renderTable(); nhSync(false);
 }
-var nhLast = null;
+var nhLast = null, nhHold = [], nhMatchOpen = false, nhPick = null;
+function nhToggleMatch() { nhMatchOpen = !nhMatchOpen; nhRenderMatch(); var a = document.querySelector('#nhSyncInfo a'); if (a) a.textContent = '짝 맞추기 ' + (nhMatchOpen ? '닫기' : '열기'); }
+// 세 목록: 짝 맞은 것 / 장부에만 / 계좌에만. 장부 줄 하나 → 계좌 줄 하나 차례로 누르면 짝 지어짐 (장부 종목 티커 = 계좌 종목 코드)
+function nhRenderMatch() {
+  var el = document.getElementById('nhMatch'); el.style.display = nhMatchOpen ? '' : 'none'; if (!nhMatchOpen) return;
+  var byCode = {}; nhHold.forEach(function (h) { byCode[h.code] = h; });
+  var matched = stocks.filter(function (s) { return s.code && byCode[s.code]; });
+  var onlyBook = stocks.filter(function (s) { return !s.code || !byCode[s.code]; });
+  var usedC = {}; matched.forEach(function (s) { usedC[s.code] = 1; });
+  var onlyAcct = nhHold.filter(function (h) { return !usedC[h.code]; });
+  function row(attr, name, code, qty, sel) { return '<div class="nm-row' + (sel ? ' sel' : '') + '" ' + attr + '><span class="n">' + name + '</span><span class="c">' + (code || '티커 없음') + '</span><span class="q">' + qty + '</span></div>'; }
+  var h = '<div class="nm-box"><div class="nm-h"><b>✓ 짝 맞음</b> ' + matched.length + '개 · 장부 이름 / 계좌 코드 / 계좌 수량</div>' +
+    (matched.map(function (s) { return row('data-un="' + s.id + '"', s.name + ' <span style="color:var(--fg3)">= ' + byCode[s.code].name + '</span>', s.code, byCode[s.code].qty, false); }).join('') || '<div class="nm-tip">없음</div>') + '</div>';
+  h += '<div class="nm-box"><div class="nm-h"><b>장부에만</b> ' + onlyBook.length + '개 · 눌러서 고른 뒤 아래 계좌 종목을 누르세요</div>' +
+    (onlyBook.map(function (s) { return row('data-book="' + s.id + '"', s.name, s.code, s.myQty, nhPick === s.id); }).join('') || '<div class="nm-tip">없음</div>') + '</div>';
+  h += '<div class="nm-box"><div class="nm-h"><b>계좌에만</b> ' + onlyAcct.length + '개 · 나무 ' + NH_ACCT + '</div>' +
+    (onlyAcct.map(function (x) { return row('data-acct="' + x.code + '"', x.name, x.code, x.qty, false); }).join('') || '<div class="nm-tip">없음</div>') + '</div>';
+  h += '<div class="nm-tip">' + (nhPick ? '이제 「계좌에만」에서 짝이 될 종목을 누르세요' : '짝 맞은 줄을 누르면 짝이 풀려요') + '</div>';
+  el.innerHTML = h;
+}
+document.addEventListener('click', function (e) {
+  var r = e.target.closest && e.target.closest('#nhMatch .nm-row'); if (!r) return;
+  if (r.dataset.book) { nhPick = nhPick === +r.dataset.book ? null : +r.dataset.book; nhRenderMatch(); return; }
+  if (r.dataset.acct && nhPick != null) { var s = stocks.find(function (x) { return x.id === nhPick; }); if (s) { s.code = r.dataset.acct; nhPick = null; stSaveData(); nhSync(false); } return; }
+  if (r.dataset.un) { var s2 = stocks.find(function (x) { return x.id === +r.dataset.un; }); if (s2 && window.confirm(s2.name + ' 짝을 풀까요? (자동 연동에서 빠져요)')) { s2.code = ''; stSaveData(); nhSync(false); } }
+});
 function nhSync(manual) {
   var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
   var info = document.getElementById('nhSyncInfo');
@@ -936,10 +972,13 @@ function nhSync(manual) {
       s.synced = true;
     });
     var extra = (j.holdings || []).filter(function (h) { return !used[h.code]; }).map(function (h) { return h.name + ' ' + h.qty; });
+    nhHold = j.holdings || [];
     stSaveData(); render();
     var t = new Date(); nhLast = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     info.innerHTML = '나무 ' + NH_ACCT + ' 연동 · ' + nhLast + (changed.length ? ' · <span style="color:var(--green)">바뀜 ' + changed.length + '개</span> (' + changed.join(', ') + ')' : ' · 변동 없음') +
-      (extra.length ? '<br>계좌에만 있는 종목: ' + extra.join(', ') : '');
+      (extra.length ? '<br>계좌에만 있는 종목: ' + extra.join(', ') : '') +
+      ' · <a href="#" onclick="event.preventDefault();nhToggleMatch()" style="color:#ff6b00">짝 맞추기 ' + (nhMatchOpen ? '닫기' : '열기') + '</a>';
+    nhRenderMatch();
   }).catch(function () { info.textContent = '불러오기 실패 (네트워크)'; });
 }
 
