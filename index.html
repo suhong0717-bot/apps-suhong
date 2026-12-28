@@ -17,6 +17,13 @@
 .g3 .app-card-icon { font-size: 20px; }
 .g3 .app-card-name { font-size: 11px; line-height: 1.3; word-break: keep-all; }
 .g3 .app-card-desc { font-size: 10px; line-height: 1.4; word-break: keep-all; }
+
+/* ── v10.97 배지: 빨간 숫자 = 할 일, 주황 점 = 볼 것 ── */
+.app-card { position: relative; }
+.bdg { position: absolute; top: 6px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff3b30; color: #fff; font: 700 11px/18px 'IBM Plex Mono', monospace; text-align: center; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; box-sizing: border-box; }
+.bdg.dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: 8px; right: 8px; background: #ff9f0a; }
+.bdg.stale { opacity: .55; }
+.bk-warn { display: inline-block; margin-left: 6px; width: 16px; height: 16px; border-radius: 8px; background: #ff3b30; color: #fff; font: 700 11px/16px 'IBM Plex Mono', monospace; text-align: center; vertical-align: 1px; }
 </style>
 <title>AI Tools</title>
 <title>AI Tools</title>
@@ -412,7 +419,7 @@ body {
   <!-- Apps -->
   <!-- Apps: 대분류 3개 (주식 · 자산 · 기타) -->
   <div class="grp" style="--gc:#ff6b00">
-    <div class="grp-hd"><span class="grp-k">주식</span><span class="grp-e">STOCK</span><span class="grp-n">3</span></div>
+    <div class="grp-hd"><span class="grp-k">주식</span><span class="grp-e">STOCK</span></div>
     <div class="app-grid g3">
     <a class="app-card" href="follow-bb.html">
       <div class="app-card-top">
@@ -441,7 +448,7 @@ body {
     </div>
   </div>
   <div class="grp" style="--gc:#3d9bff">
-    <div class="grp-hd"><span class="grp-k">자산</span><span class="grp-e">ASSET</span><span class="grp-n">3</span></div>
+    <div class="grp-hd"><span class="grp-k">자산</span><span class="grp-e">ASSET</span></div>
     <div class="app-grid g3">
     <a class="app-card" href="asset-bb.html">
       <div class="app-card-top">
@@ -470,7 +477,7 @@ body {
     </div>
   </div>
   <div class="grp" style="--gc:#8b93a3">
-    <div class="grp-hd"><span class="grp-k">기타</span><span class="grp-e">ETC</span><span class="grp-n">3</span></div>
+    <div class="grp-hd"><span class="grp-k">기타</span><span class="grp-e">ETC</span></div>
     <div class="app-grid g3">
     <a class="app-card" href="wedding-bb.html">
       <div class="app-card-top">
@@ -1020,5 +1027,78 @@ function showToast(msg, type) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function() { el.className = 'bb-toast'; }, 3500);
 }
+</script>
+<script>
+// ── 메인 화면 배지 (모두 빨간 숫자) ──
+// 폰 저장값으로 바로 셀 수 있는 것: 월간 체크 · 팔로우 · 주식 모니터링 · 백업
+// 다리가 필요한 것: 속슬 입력 대기 · 토스 확인 대기 → action=badges 한 번에 받고, 받은 값은 저장해 두었다가 다음에 먼저 보여줌
+(function () {
+  function J(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function set(href, n, kind, stale) {
+    var a = document.querySelector('.app-card[href="' + href + '"]'); if (!a) return;
+    var b = a.querySelector('.bdg');
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('span'); a.appendChild(b); }
+    b.className = 'bdg' + (kind === 'dot' ? ' dot' : '') + (stale ? ' stale' : '');
+    b.textContent = kind === 'dot' ? '' : (n > 99 ? '99+' : n);
+  }
+  var now = new Date();
+  // 월간 체크: 이번 달 오늘까지인데 체크 안 한 항목
+  function monthly() {
+    var m = J('monthly-check-v1', null); if (!m || !m.tasks) return 0;
+    var ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0'), done = (m.done || {})[ym] || {};
+    if (ym < '2026-12') return 0;
+    return m.tasks.filter(function (t) { return t.day <= now.getDate() && !done[t.id]; }).length;
+  }
+  // 팔로우: 차이가 1주 이상 벌어진 종목 (앱의 '차이' 색 기준과 같음)
+  function follow() {
+    var d = J('stock-tracker-data', null); if (!d || !d.stocks) return 0; var R = d.RATIO || 15;
+    return d.stocks.filter(function (s) { var x = Math.round((s.expertQty / R - s.myQty) * 10) / 10; return !(x > -1 && x <= 0); }).length;
+  }
+  // 주식 모니터링: 손절가·목표가에 닿은 종목 (마지막으로 받은 시세 기준)
+  function stock() {
+    var c = J('stock-cache-v1', null); if (!c || !c.quotes) return 0; var q = c.quotes, n = 0;
+    var hit = function (p, a) { return p != null && a && ((a.target && p >= a.target) || (a.stop && p <= a.stop)); };
+    var ha = J('stock-hold-alerts-v1', {}), seen = {};
+    (c.holdings || []).forEach(function (h) { if (seen[h.code]) return; seen[h.code] = 1; if (hit((q[h.code] || {}).price, ha[h.code])) n++; });
+    J('stock-watch-v1', []).forEach(function (w) { if (hit((q[w.code] || {}).price, w)) n++; });
+    return n;
+  }
+  // 속슬: 마지막 기록 다음 거래일부터 입력 안 한 날 수
+  function soxl(days) {
+    var a = J('soxl-a-data', []); if (!a.length || !days || !days.length) return 0;
+    var last = a[a.length - 1].date, i = -1;
+    for (var k = days.length - 1; k >= 0; k--) if (days[k].slice(4, 6) + '.' + days[k].slice(6, 8) === last) { i = k; break; }
+    return i < 0 ? 0 : days.length - 1 - i;
+  }
+  var red = {};
+  function appBadge() { // 홈 화면 아이콘 숫자 = 빨간 배지 합계 (설치한 앱에서만, 지원 안 하면 무시)
+    var t = Object.keys(red).reduce(function (x, k) { return x + (red[k] || 0); }, 0);
+    try { if (navigator.setAppBadge) (t ? navigator.setAppBadge(t) : navigator.clearAppBadge()).catch(function () {}); } catch (e) {}
+  }
+  function local() {
+    red.monthly = monthly(); set('monthly-bb.html', red.monthly);
+    red.follow = follow(); set('follow-bb.html', red.follow);
+    red.stock = stock(); set('stock-bb.html', red.stock);
+    var lt = parseInt(localStorage.getItem('bb-last-backup-ts'), 10), hub = document.querySelector('.backup-hub-title');
+    var old = !lt || Date.now() - lt > 7 * 864e5;
+    if (hub) { var w = hub.querySelector('.bk-warn'); if (old && !w) { w = document.createElement('span'); w.className = 'bk-warn'; w.textContent = '!'; w.title = '마지막 백업 뒤 7일 넘음'; hub.appendChild(w); } else if (!old && w) w.remove(); }
+  }
+  function remote(b, stale) {
+    red.soxl = soxl(b.soxl); set('soxl-bb.html', red.soxl, null, stale);
+    red.cash = b.cq || 0; set('cash-bb.html', red.cash, null, stale);
+    appBadge();
+  }
+  function refresh() {
+    local();
+    var saved = J('main-badges-v1', null); if (saved) remote(saved, true); else appBadge();
+    var cfg = J('stock-cfg-v1', null);
+    if (cfg && cfg.url) fetch(cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'pass=' + encodeURIComponent(cfg.pass) + '&action=badges')
+      .then(function (r) { return r.json(); }).then(function (b) { if (!b || !b.ok) return; try { localStorage.setItem('main-badges-v1', JSON.stringify({ cq: b.cq, soxl: b.soxl })); } catch (e) {} remote(b, false); }).catch(function () {});
+  }
+  refresh();
+  // 다른 앱에서 뒤로 가기로 돌아왔을 때 다시 셈
+  window.addEventListener('pageshow', function (e) { if (e.persisted) refresh(); });
+})();
 </script>
 <script src="version.js" data-page="index"></script>

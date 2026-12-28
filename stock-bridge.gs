@@ -34,6 +34,8 @@ function doGet(e) {
     if (p.action === 'holdings') return out(holdingsOf(String(p.acct || '')));
     // 속슬 트래커: 한 종목의 지난 일별 종가 (하루 한 번 받아 둔 것 재사용)
     if (p.action === 'closes') { var ce = [], cc = String(p.code || 'SOXL').toUpperCase(), ch = histAll([cc], ce)[cc] || { d: [], c: [] }, cn = Math.min(Math.max(+p.n || 40, 1), HIST_N); return out({ ok: true, code: cc, d: ch.d.slice(-cn), c: ch.c.slice(-cn), errors: ce }); }
+    // 메인 화면 배지용: 토스 대기 건수 + SOXL 최근 거래일 (시세 조회 없이 가볍게)
+    if (p.action === 'badges') { var be = [], bh = histAll(['SOXL'], be).SOXL || { d: [] }; return out({ ok: true, cq: cashList().items.length, soxl: bh.d.slice(-40), errors: be }); }
     if (p.action === 'cashpush') return out(cashPush(p.t, p.b));
     if (p.action === 'cashq') return out(cashList());
     if (p.action === 'cashack') return out(cashAck(String(p.ids || '').split(',')));
