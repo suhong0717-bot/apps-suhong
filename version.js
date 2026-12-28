@@ -2,7 +2,7 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v10.93';
+  var VERSION = 'v10.94';
 
   var LOG = {
     index: [

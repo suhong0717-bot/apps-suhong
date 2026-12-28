@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>속슬 기록 점검</title>
+<style>
+body{background:#0f1318;color:#d0d8e8;font-family:'IBM Plex Mono',monospace;margin:0;padding:20px 16px}
+h1{font-size:14px;color:#ff6b00;margin:0 0 12px}
+#st{font-size:12px;color:#8b93a3;margin-bottom:10px}
+pre{background:#141720;border:1px solid #252a38;padding:12px;font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;margin:0 0 12px}
+button{font-family:inherit;font-size:13px;font-weight:700;padding:10px 16px;background:rgba(255,107,0,.1);border:1px solid #ff6b00;color:#ff6b00;width:100%}
+</style></head><body>
+<h1>속슬 기록 점검 (한 번만 쓰는 페이지)</h1>
+<div id="st">나무 종가 받는 중…</div>
+<pre id="out"></pre>
+<button id="cp" onclick="cp()">결과 복사</button>
+<script>
+// A계좌 기록과 나무 SOXL 일별 종가를 하루씩 맞춰 봄. 계좌번호·잔고·금액은 결과에 안 넣음 (날짜와 종가만)
+function rows(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}}
+function ymd(list){var y=2026,pm=0;return list.map(function(r){var p=r.date.split('.'),m=+p[0];if(m<pm)y++;pm=m;return{d:y+p[0]+p[1],c:+r.close}})}
+function run(j){
+  var A=ymd(rows('soxl-a-data')),B=ymd(rows('soxl-b-data'));
+  if(!A.length){document.getElementById('st').textContent='이 폰에 속슬 기록이 없어요';return}
+  var N={};j.d.forEach(function(d,i){N[d]=j.c[i]});
+  var lines=['기록 A '+A.length+'건 ('+A[0].d+'~'+A[A.length-1].d+'), B '+B.length+'건 ('+(B[0]||{}).d+'~'+(B[B.length-1]||{}).d+')','나무 종가 '+j.d.length+'일 ('+j.d[0]+'~'+j.d[j.d.length-1]+')',''];
+  [['A',A],['B',B]].forEach(function(x){
+    var R={},seen={},dup=[];x[1].forEach(function(r){if(seen[r.d])dup.push(r.d);seen[r.d]=1;R[r.d]=r.c});
+    var lo=x[1][0].d>j.d[0]?x[1][0].d:j.d[0],hi=x[1][x[1].length-1].d,miss=[],diff=[],extra=[];
+    j.d.forEach(function(d){if(d>=lo&&d<=hi&&R[d]==null)miss.push(d+' 나무 '+N[d])});
+    Object.keys(R).sort().forEach(function(d){if(d<lo)return;if(N[d]==null)extra.push(d+' 기록 '+R[d]);else if(Math.abs(R[d]-N[d])>=0.01)diff.push(d+' 기록 '+R[d]+' / 나무 '+N[d])});
+    lines.push('['+x[0]+'계좌] 점검 범위 '+lo+'~'+hi);
+    lines.push('빠진 날 '+miss.length+(miss.length?':\n  '+miss.join('\n  '):''));
+    lines.push('종가 다른 날 '+diff.length+(diff.length?':\n  '+diff.join('\n  '):''));
+    lines.push('나무에 없는 날 '+extra.length+(extra.length?':\n  '+extra.join('\n  '):''));
+    if(dup.length)lines.push('같은 날 두 번 '+dup.length+': '+dup.join(', '));
+    lines.push('');
+  });
+  document.getElementById('out').textContent=lines.join('\n');
+  document.getElementById('st').textContent='완료. 아래 결과를 복사해서 채팅에 붙여 주세요.';
+}
+var cfg=null;try{cfg=JSON.parse(localStorage.getItem('stock-cfg-v1'))}catch(e){}
+if(!cfg||!cfg.url)document.getElementById('st').textContent='주식 모니터링 다리 설정이 없어요';
+else fetch(cfg.url+(cfg.url.indexOf('?')<0?'?':'&')+'pass='+encodeURIComponent(cfg.pass)+'&action=closes&code=SOXL&n=260').then(function(r){return r.json()}).then(function(j){if(!j.ok||!j.d)throw 0;run(j)}).catch(function(){document.getElementById('st').textContent='나무 종가를 못 받았어요. 잠시 뒤 새로고침'});
+function cp(){var t=document.getElementById('out').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){document.getElementById('cp').textContent='복사됨 ✓'}).catch(function(){var r=document.createRange();r.selectNodeContents(document.getElementById('out'));getSelection().removeAllRanges();getSelection().addRange(r)})}
+</script></body></html>

@@ -33,7 +33,7 @@ function doGet(e) {
     // 팔로우 트래커: 계좌 하나(앞 5자리, 예 202-01)의 보유 수량만 빠르게 (시세 없이)
     if (p.action === 'holdings') return out(holdingsOf(String(p.acct || '')));
     // 속슬 트래커: 한 종목의 지난 일별 종가 (하루 한 번 받아 둔 것 재사용)
-    if (p.action === 'closes') { var ce = [], cc = String(p.code || 'SOXL').toUpperCase(), ch = histAll([cc], ce)[cc] || { d: [], c: [] }; return out({ ok: true, code: cc, d: ch.d.slice(-40), c: ch.c.slice(-40), errors: ce }); }
+    if (p.action === 'closes') { var ce = [], cc = String(p.code || 'SOXL').toUpperCase(), ch = histAll([cc], ce)[cc] || { d: [], c: [] }, cn = Math.min(Math.max(+p.n || 40, 1), HIST_N); return out({ ok: true, code: cc, d: ch.d.slice(-cn), c: ch.c.slice(-cn), errors: ce }); }
     if (p.action === 'cashpush') return out(cashPush(p.t, p.b));
     if (p.action === 'cashq') return out(cashList());
     if (p.action === 'cashack') return out(cashAck(String(p.ids || '').split(',')));
