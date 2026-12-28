@@ -952,7 +952,16 @@ function sxLoad() {
   sxA = sxRecompute(sxA);
   sxB = sxRecompute(sxB);
   sxApplyImport();
+  sxFix1216();
   sxSave();
+}
+// 12.16을 12.17로 잘못 넣은 것 바로잡기 (한 번만): 12.16이 없고 12.17이 두 줄이며 첫 줄 종가가 12.16 나무 종가(35.96)일 때만
+function sxFix1216() {
+  [sxA, sxB].forEach(function (rows) {
+    if (rows.some(function (r) { return r.date === '12.16'; })) return;
+    var d = rows.filter(function (r) { return r.date === '12.17'; });
+    if (d.length === 2 && Math.abs(+d[0].close - 35.96) < 0.01) d[0].date = '12.16';
+  });
 }
 function sxSave() {
   try {
