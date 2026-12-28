@@ -30,6 +30,8 @@ function doGet(e) {
     if (p.action === 'hist') return out({ ok: true, raw: rawHist(String(p.code || '').toUpperCase()) }); // 진단용
     if (p.action === 'raw') return out(rawCall(p.path, p['in'])); // 진단용: 조회 API만
     // 부부 자금 흐름: 토스 모임통장 알림 받기(MacroDroid) · 대기 목록 · 확인 처리
+    // 팔로우 트래커: 계좌 하나(앞 5자리, 예 202-01)의 보유 수량만 빠르게 (시세 없이)
+    if (p.action === 'holdings') return out(holdingsOf(String(p.acct || '')));
     // 속슬 트래커: 한 종목의 지난 일별 종가 (하루 한 번 받아 둔 것 재사용)
     if (p.action === 'closes') { var ce = [], cc = String(p.code || 'SOXL').toUpperCase(), ch = histAll([cc], ce)[cc] || { d: [], c: [] }; return out({ ok: true, code: cc, d: ch.d.slice(-40), c: ch.c.slice(-40), errors: ce }); }
     if (p.action === 'cashpush') return out(cashPush(p.t, p.b));
@@ -346,5 +348,19 @@ function cashAck(ids) {
   var props = PropertiesService.getScriptProperties(), n = 0;
   ids.forEach(function (k) { if (/^CQ_/.test(k)) { props.deleteProperty(k); n++; } });
   return { ok: true, removed: n };
+}
+
+/* 계좌 하나의 보유 종목·수량만 (팔로우 트래커 자동 맞춤용) */
+function holdingsOf(prefix) {
+  var want = prefix.replace(/[^0-9]/g, '');
+  var acc = call('/n2/acctinfo', {}), a = arr(acc.Output_0).filter(function (x) { return String(x.acct_no).replace(/[^0-9]/g, '').indexOf(want) === 0 && (x.acct_type === '01' || x.acct_type === '02'); })[0];
+  if (!a) return { ok: false, error: '계좌 ' + prefix + '를 찾지 못했어요' };
+  var KR_BAL = '/krstock/inquiry/v1/balance', US_BAL = '/gbstock/inquiry/v1/balance', list = [];
+  var kr = callAll(KR_BAL, { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'UNT', aly_qut_cd: '2' });
+  if (!ok(kr)) kr = callAll(KR_BAL, { act_no: a.acct_no, bnc_bse_cd: '5', ltg_aot_dit_cd: '1', aet_bse: '2', qut_dit_cd: 'KRX', aly_qut_cd: '2' });
+  arr(kr.Output_1).forEach(function (h) { var q = num(h.itg_bnc_qty); if (q) list.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q }); });
+  var gb = callAll(US_BAL, { act_no: a.acct_no, qut_iqr_dit_cd: '9', fc_sec_trd_nat_cd: '200', cur_cd: 'USD', xns_dit_cd: '0' });
+  arr(gb.Output_1).forEach(function (h) { var q = num(h.cns_bse_bnc_qty); if (q) list.push({ mkt: 'US', code: String(h.iem_cd).trim(), name: h.iem_nm, qty: q }); });
+  return { ok: true, acct: prefix, ts: new Date().toISOString(), holdings: list };
 }
 

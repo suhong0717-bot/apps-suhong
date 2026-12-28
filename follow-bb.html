@@ -171,6 +171,8 @@ body {
   padding: 2px 6px;
   text-transform: uppercase;
 }
+.code-tag{display:block;font-family:var(--mono);font-size:9px;color:var(--fg3);margin-top:1px;cursor:pointer}
+.qty-synced{box-shadow:inset 0 -2px 0 rgba(0,200,81,.6)}
 .bb-card-header-title {
   font-size: 12px;
   font-weight: 700;
@@ -720,7 +722,9 @@ tr.drag-over { border-top: 2px solid var(--accent); }
         <span class="bb-card-header-tag">LIST</span>
         <span class="bb-card-header-title">종목 수 : <span id="stockCount">0</span>개</span>
       </div>
+      <button id="nhSyncBtn" onclick="nhSync(true)" style="margin-left:auto;background:none;border:1px solid rgba(255,107,0,.4);color:var(--accent,#ff6b00);font-family:var(--mono);font-size:10px;padding:4px 8px;cursor:pointer">↻ 나무 202-01</button>
     </div>
+    <div id="nhSyncInfo" style="padding:6px 12px 0;font-family:var(--mono);font-size:10px;color:var(--fg3);line-height:1.6"></div>
     <div style="padding:4px 0 0;">
       <div class="table-outer">
         <table>
@@ -902,6 +906,43 @@ function stLoadData() {
   } catch(e) {}
 }
 
+/* ── 나무증권 202-01 계좌 수량으로 '내 잔고' 자동 맞춤 (주식 모니터링 다리 사용) ── */
+var NH_ACCT = '202-01';
+var NAME2CODE = { '샌디스크': 'SNDK', '마이크론': 'MU', '마벨 테크놀로지': 'MRVL', '하이닉스': '000660', '루멘텀': 'LITE', 'AMD': 'AMD', '크레도': 'CRDO', 'ARM': 'ARM',
+  '코히런트': 'COHR', '블룸 에너지': 'BE', '엔비디아': 'NVDA', '버티브': 'VRT', '웨스턴 디지털': 'WDC', 'AAOI': 'AAOI', '셀레스티카': 'CLS', '델 테크놀로지': 'DELL',
+  '삼성전자': '005930', '브로드컴': 'AVGO', 'TSMC ADR': 'TSM', 'GE버노바': 'GEV' };
+function fillCodes() { var ch = false; stocks.forEach(function (s) { if (s.code === undefined) { s.code = NAME2CODE[s.name] || ''; ch = true; } }); if (ch) stSaveData(); }
+function editCode(id) {
+  var s = stocks.find(function (x) { return x.id === id; }); if (!s) return;
+  var v = window.prompt(s.name + ' 티커 (예: NVDA, 000660). 비우면 연동 안 함', s.code || '');
+  if (v === null) return;
+  s.code = v.trim().toUpperCase(); stSaveData(); renderTable(); nhSync(false);
+}
+var nhLast = null;
+function nhSync(manual) {
+  var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
+  var info = document.getElementById('nhSyncInfo');
+  if (!cfg || !cfg.url) { info.textContent = '주식 모니터링 앱의 다리 연결이 필요해요'; return; }
+  info.textContent = '나무 ' + NH_ACCT + ' 잔고 불러오는 중…';
+  var u = cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'pass=' + encodeURIComponent(cfg.pass) + '&action=holdings&acct=' + NH_ACCT;
+  fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.ok) { info.textContent = '불러오기 실패: ' + ((j && (j.error || j.rsp_msg)) || '응답 없음'); return; }
+    var by = {}; (j.holdings || []).forEach(function (h) { by[h.code] = (by[h.code] || 0) + h.qty; });
+    var changed = [], used = {};
+    stocks.forEach(function (s) {
+      if (!s.code) return;
+      var q = by[s.code] || 0; used[s.code] = 1;
+      if (s.myQty !== q) { changed.push(s.name + ' ' + s.myQty + '→' + q); s.myQty = q; }
+      s.synced = true;
+    });
+    var extra = (j.holdings || []).filter(function (h) { return !used[h.code]; }).map(function (h) { return h.name + ' ' + h.qty; });
+    stSaveData(); render();
+    var t = new Date(); nhLast = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    info.innerHTML = '나무 ' + NH_ACCT + ' 연동 · ' + nhLast + (changed.length ? ' · <span style="color:var(--green)">바뀜 ' + changed.length + '개</span> (' + changed.join(', ') + ')' : ' · 변동 없음') +
+      (extra.length ? '<br>계좌에만 있는 종목: ' + extra.join(', ') : '');
+  }).catch(function () { info.textContent = '불러오기 실패 (네트워크)'; });
+}
+
 function calcDiff(s) {
   return Math.round((s.expertQty / RATIO - s.myQty) * 100) / 100;
 }
@@ -930,10 +971,10 @@ function renderTable() {
         ontouchstart="startLongPress(${s.id},this)"
         ontouchend="cancelLongPress()"
         ontouchmove="cancelLongPress()"
-      >${s.name}</td>
+      >${s.name}<span class="code-tag" onclick="event.stopPropagation();editCode(${s.id})">${s.code || '티커 없음'}</span></td>
       <td class="expert-qty"><input class="inline-input" type="number" value="${s.expertQty}" onchange="updateExpert(${s.id}, this.value)" style="color:#d4a853;"></td>
       <td style="white-space:nowrap;">
-        <input class="inline-input" type="number" value="${s.myQty}" onchange="updateMyQty(${s.id}, this.value)" style="color:var(--green);width:40px;text-align:center;">
+        <input class="inline-input${s.code ? ' qty-synced' : ''}" type="number" value="${s.myQty}" onchange="updateMyQty(${s.id}, this.value)" style="color:var(--green);width:40px;text-align:center;">
         <button onclick="adjustMyQty(${s.id},1)" class="adj-btn">+</button>
         <button onclick="adjustMyQty(${s.id},-1)" class="adj-btn">−</button>
       </td>
@@ -1146,7 +1187,7 @@ function addStock() {
   const name = document.getElementById('newStockName').value.trim();
   const qty = parseFloat(document.getElementById('newStockQty').value) || 0;
   if (!name) { showStToast('종목명을 입력해주세요.', true); return; }
-  stocks.push({ id: nextId++, name, expertQty: qty, myQty: 0 });
+  stocks.push({ id: nextId++, name, expertQty: qty, myQty: 0, code: NAME2CODE[name] || '' });
   closeAddModal(); render(); showStToast(`${name} 추가됨`);
 }
 
@@ -1296,7 +1337,9 @@ function showStToast(msg, isError=false) {
 document.getElementById('stModalOverlay').addEventListener('click', function(e) { if(e.target===this) closeAddModal(); });
 
 stLoadData();
+fillCodes();
 render();
+nhSync(false); // 열 때마다 나무 계좌 수량으로 맞춤
 loadPortData();
 saveHistory();
 updateUndoRedo();
