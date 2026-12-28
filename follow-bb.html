@@ -171,6 +171,7 @@ body {
   padding: 2px 6px;
   text-transform: uppercase;
 }
+#stockTableBody td.stock-name{text-align:left;padding-left:10px}
 .code-tag{display:block;font-family:var(--mono);font-size:9px;color:var(--fg3);margin-top:1px;cursor:pointer}
 .qty-synced{box-shadow:inset 0 -2px 0 rgba(0,200,81,.6)}
 .bb-card-header-title {
@@ -731,7 +732,6 @@ tr.drag-over { border-top: 2px solid var(--accent); }
         <table>
           <thead>
             <tr>
-              <th style="width:28px;"></th>
               <th style="text-align:left;">종목명</th>
               <th>미주은</th>
               <th>내 잔고</th>
@@ -924,6 +924,8 @@ function editCode(id) {
   s.code = v.trim().toUpperCase(); stSaveData(); renderTable(); nhSync(false);
 }
 var nhLast = null, nhHold = [];
+function nhPrices() { try { var c = JSON.parse(localStorage.getItem('stock-cache-v1')) || {}; return { q: c.quotes || {}, fx: c.fx || 0, ts: c.ts || '' }; } catch (e) { return { q: {}, fx: 0, ts: '' }; } }
+function nhMan(w) { var m = w / 10000; return (m >= 100 ? Math.round(m).toLocaleString('ko-KR') : m.toFixed(1)) + '만'; }
 function nhSync(manual) {
   var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
   var info = document.getElementById('nhSyncInfo');
@@ -944,7 +946,8 @@ function nhSync(manual) {
     nhHold = j.holdings || [];
     stSaveData(); render();
     var t = new Date(); nhLast = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
-    info.innerHTML = '나무 ' + NH_ACCT + ' 연동 · ' + nhLast + (changed.length ? ' · <span style="color:var(--green)">바뀜 ' + changed.length + '개</span> (' + changed.join(', ') + ')' : ' · 변동 없음') +
+    var pts = nhPrices().ts, ptxt = pts ? ' · 시세 ' + (new Date(pts).getMonth() + 1) + '/' + new Date(pts).getDate() + ' ' + String(new Date(pts).getHours()).padStart(2, '0') + ':' + String(new Date(pts).getMinutes()).padStart(2, '0') + ' 기준 (주식 모니터링)' : ' · 시세 없음 (주식 모니터링을 한 번 열어 주세요)';
+    info.innerHTML = '나무 ' + NH_ACCT + ' 연동 · ' + nhLast + ptxt + (changed.length ? ' · <span style="color:var(--green)">바뀜 ' + changed.length + '개</span> (' + changed.join(', ') + ')' : ' · 변동 없음') +
       (extra.length ? '<br>계좌에만 있는 종목: ' + extra.join(', ') + ' (＋ 종목 추가에 티커를 넣으면 연결돼요)' : '');
   }).catch(function () { info.textContent = '불러오기 실패 (네트워크)'; });
 }
@@ -961,23 +964,26 @@ function renderTable() {
   document.getElementById('stockCount').textContent = cnt;
   document.getElementById('stockCountHeader').textContent = cnt;
   if (cnt === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--fg3);font-family:var(--mono);">— NO POSITIONS —</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--fg3);font-family:var(--mono);">— NO POSITIONS —</td></tr>';
     return;
   }
+  // 평가금액(현재가 × 내 잔고, 원화) 큰 순으로 자동 정렬. 현재가는 주식 모니터링 앱이 마지막으로 받아 둔 시세
+  const px = nhPrices();
+  stocks.forEach(s => { const q = px.q[s.code]; s._eval = q && q.price ? q.price * s.myQty * (q.mkt === 'US' ? (px.fx || 0) : 1) : 0; });
+  stocks.sort((a, b) => b._eval - a._eval || b.expertQty - a.expertQty);
   tbody.innerHTML = stocks.map(s => {
     const diff = parseFloat(calcDiff(s).toFixed(1));
     const diffClass = (diff > -1 && diff <= 0) ? 'diff-zero' : diff > 0 ? 'diff-pos' : 'diff-neg';
     const diffText = diff > 0 ? `+${diff.toFixed(1)}` : `${diff.toFixed(1)}`;
     const nameClass = s.pink ? 'stock-name pink' : 'stock-name';
     return `<tr id="row-${s.id}" draggable="true" data-id="${s.id}">
-      <td><span class="drag-handle" title="드래그">⬍</span></td>
       <td class="${nameClass}"
         onclick="editName(${s.id},this)"
         oncontextmenu="event.preventDefault();confirmDeleteStock(${s.id},this);"
         ontouchstart="startLongPress(${s.id},this)"
         ontouchend="cancelLongPress()"
         ontouchmove="cancelLongPress()"
-      >${s.name}<span class="code-tag" onclick="event.stopPropagation();editCode(${s.id})">${s.code || '티커 없음'}</span></td>
+      >${s.name}<span class="code-tag" onclick="event.stopPropagation();editCode(${s.id})">${s.code || '티커 없음'}${s._eval ? ' · ' + nhMan(s._eval) : ''}</span></td>
       <td class="expert-qty"><input class="inline-input" type="number" value="${s.expertQty}" onchange="updateExpert(${s.id}, this.value)" style="color:#d4a853;"></td>
       <td style="white-space:nowrap;">${s.code
         ? `<span class="qty-synced" style="display:inline-block;min-width:40px;text-align:center;font-family:var(--mono);color:var(--green);padding:4px 0">${s.myQty}</span>` /* 나무 계좌 수량 (자동) */
@@ -986,7 +992,6 @@ function renderTable() {
       <td class="${diffClass}">${diff === 0 ? '0' : diffText}</td>
     </tr>`;
   }).join('');
-  initDrag();
 }
 
 let dragSrcId = null, touchDragEl = null, touchClone = null, touchStartY = 0;
