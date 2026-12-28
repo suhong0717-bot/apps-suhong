@@ -268,6 +268,49 @@ body {
   letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
   position: absolute; left: 50%; transform: translateX(-50%);
 }
+
+/* ── v10.93 자산 구조 원형 그래프 + 카드 정리 ── */
+.ov { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--total); padding: 14px 16px 12px; margin-bottom: 14px; }
+.ov-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.ov-t { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .12em; }
+.ov-body { display: flex; align-items: center; gap: 14px; }
+.ov-pie { position: relative; width: 148px; height: 148px; flex-shrink: 0; }
+.ov-pie svg { width: 100%; height: 100%; display: block; }
+.ov-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.ov-cl { font-size: 10px; color: var(--muted); }
+.ov-cv { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--total); line-height: 1.2; }
+.ov-cu { font-size: 9px; color: var(--muted); }
+.ov-leg { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ov-li { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 7px; padding: 5px 0; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.04); }
+.ov-li:last-child { border-bottom: none; }
+.ov-dot { width: 8px; height: 8px; border-radius: 2px; }
+.ov-nm { font-size: 12px; color: var(--text); white-space: nowrap; }
+.ov-nm small { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: 4px; }
+.ov-v { font-family: var(--mono); font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.ov-li.debt { margin-top: 4px; border-top: 1px dashed var(--border); padding-top: 8px; }
+.ov-eq { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+.ov-eq b { color: var(--text); font-weight: 600; }
+.ov-eq .r { color: var(--debt); } .ov-eq .o { color: var(--total); } .ov-eq .g { color: var(--invest); }
+.cards { gap: 10px; }
+.card { border-radius: 4px; border-top: 1px solid var(--border) !important; }
+.card-debt { border-left: 3px solid var(--debt); } .card-invest { border-left: 3px solid var(--invest); }
+.card-lock { border-left: 3px solid var(--lock); } .card-house { border-left: 3px solid var(--house); }
+.card-header { padding: 12px 14px; }
+.card-icon { display: none; }
+.card-title { font-size: 11px; font-family: var(--mono); letter-spacing: .06em; }
+.card-total { font-size: 18px; }
+.card-total-dual .card-total { font-size: 16px !important; }
+.card-total-eval { font-size: 16px; }
+.card-share { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+.card-body { padding: 0 14px 12px; }
+.item-row { padding: 10px 0; }
+.item-name { font-size: 13px; }
+.iv { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.iv-m { font-size: 14px; font-weight: 700; }
+.iv-s { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.iv-bar { height: 3px; background: rgba(255,255,255,.06); margin-top: 5px; width: 96px; margin-left: auto; position: relative; }
+.iv-bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.add-btn { margin-top: 10px; padding: 8px 12px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -295,12 +338,29 @@ body {
     <div class="ad-header-date" id="today-date"></div>
   </div>
 
-  <div class="net-total" onclick="toggleNetMode()">
+  <!-- 자산 구조: 바깥 고리 = 자산 구성, 안쪽 고리 = 총자산 중 부채 비중 -->
+  <div class="ov">
+    <div class="ov-hd">
+      <span class="ov-t">자산 구조</span>
+      <div class="net-toggle-wrap" onclick="toggleNetMode()">
+        <button class="net-toggle-opt" id="net-toggle-principal">원금</button>
+        <button class="net-toggle-opt active" id="net-toggle-eval">평가</button>
+      </div>
+    </div>
+    <div class="ov-body">
+      <div class="ov-pie"><svg id="ov-svg" viewBox="0 0 160 160"></svg>
+        <div class="ov-c"><div class="ov-cl">순자산</div><div class="ov-cv" id="ov-net">–</div><div class="ov-cu">만원</div></div>
+      </div>
+      <div class="ov-leg" id="ov-leg"></div>
+    </div>
+    <div class="ov-eq" id="ov-eq"></div>
+  </div>
+  <div style="display:none">  <div class="net-total">
     <div class="net-label">
       순자산
       <div class="net-toggle-wrap">
-        <button class="net-toggle-opt" id="net-toggle-principal">원금</button>
-        <button class="net-toggle-opt active" id="net-toggle-eval">평가</button>
+        <button class="net-toggle-opt" id="x-p">원금</button>
+        <button class="net-toggle-opt active" id="x-e">평가</button>
       </div>
     </div>
     <div id="net-single" style="display:none">
@@ -346,6 +406,8 @@ body {
       <div class="chip-lbl">부채</div>
     </div>
   </div>
+
+</div>
 
   <div class="cards" id="cards-container"></div>
   <div class="ad-footer" id="footer-updated"></div>
@@ -559,6 +621,61 @@ document.addEventListener('click', function() {
   const p = document.getElementById('versionPopup');
   if (p) p.style.display = 'none';
 });
+
+const OV_C = { invest: 'var(--invest)', lock: 'var(--lock)', house: 'var(--house)', debt: 'var(--debt)' };
+const OV_HEX = { invest: '#00d4a0', lock: '#fbbf24', house: '#60a5fa', debt: '#ff4d6d' };
+function ovArc(cx, cy, r, a0, a1) {
+  const p = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function renderOverview() {
+  const tP = computeTotals(), tE = computeEvalTotals(), T = netMode === 'eval' ? tE : tP;
+  const byType = {}; appData.groups.forEach(g => { byType[g.type] = (byType[g.type] || 0) + (T[g.id] || 0); });
+  const pos = ['invest', 'lock', 'house'].map(k => ({ k, v: Math.max(0, byType[k] || 0) }));
+  const gross = pos.reduce((a, x) => a + x.v, 0), debt = Math.abs(byType.debt || 0), net = gross - debt;
+  const LBL = { invest: '투자', lock: '고정', house: '부동산', debt: '부채' };
+  let svg = `<circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="16"/>`;
+  let a = 0; const GAP = 0.025;
+  pos.forEach(x => { if (!x.v || !gross) return; const da = x.v / gross * Math.PI * 2; svg += `<path d="${ovArc(80, 80, 66, a + GAP / 2, a + da - GAP / 2)}" fill="none" stroke="${OV_HEX[x.k]}" stroke-width="16"/>`; a += da; });
+  // 안쪽 고리: 총자산 중 부채 비중
+  svg += `<circle cx="80" cy="80" r="50" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="4"/>`;
+  if (debt && gross) svg += `<path d="${ovArc(80, 80, 50, 0, Math.min(debt / gross, 0.999) * Math.PI * 2)}" fill="none" stroke="${OV_HEX.debt}" stroke-width="4" stroke-linecap="round"/>`;
+  document.getElementById('ov-svg').innerHTML = svg;
+  document.getElementById('ov-net').textContent = net.toLocaleString();
+  const pct = (v) => gross ? Math.round(v / gross * 100) + '%' : '';
+  document.getElementById('ov-leg').innerHTML = pos.map(x => `<div class="ov-li" onclick="scrollToCard('${x.k}')"><span class="ov-dot" style="background:${OV_HEX[x.k]}"></span><span class="ov-nm">${LBL[x.k]}<small>${pct(x.v)}</small></span><span class="ov-v" style="color:${OV_C[x.k]}">${x.v.toLocaleString()}</span></div>`).join('')
+    + `<div class="ov-li debt" onclick="scrollToCard('debt')"><span class="ov-dot" style="background:${OV_HEX.debt};border-radius:50%"></span><span class="ov-nm">부채<small>${pct(debt)}</small></span><span class="ov-v" style="color:var(--debt)">− ${debt.toLocaleString()}</span></div>`;
+  let eq = `<span>총자산 <b>${gross.toLocaleString()}</b></span><span class="r">− 부채 ${debt.toLocaleString()}</span><span>=</span><span class="o">순자산 ${net.toLocaleString()}</span>`;
+  if (netMode === 'eval') {
+    const nP = Object.values(tP).reduce((x, y) => x + y, 0), d = net - nP;
+    eq += `<span style="flex-basis:100%;text-align:center">원금 기준 ${nP.toLocaleString()} 대비 <span class="${d >= 0 ? 'g' : 'r'}">${d >= 0 ? '+' : '−'} ${Math.abs(d).toLocaleString()}</span></span>`;
+  }
+  document.getElementById('ov-eq').innerHTML = eq;
+  // 카드 제목 옆에 총자산 중 비중
+  appData.groups.forEach(g => {
+    const t = document.querySelector(`.card[data-gid="${g.id}"] .card-title`); if (!t || !gross) return;
+    t.innerHTML = g.label + `<span class="card-share">${pct(Math.abs(T[g.id] || 0))}</span>`;
+  });
+}
+// 원금·평가 두 값 → 한 덩어리: 큰 글씨 평가, 작은 글씨 원금·차이, 아래 막대 = 원금 대비 평가 배율
+function buildItemRow(item, type, gid) {
+  const valClass = type === 'debt' ? 'neg' : type === 'invest' ? 'pos-invest' : type === 'lock' ? 'pos-lock' : 'pos-house';
+  const sign = item.amount < 0 ? '−' : '+';
+  const noteLine = item.note ? `<div class="item-sub">${item.note}</div>` : '';
+  const isEval = type === 'invest' || (type === 'lock' && ['i7', 'i8'].includes(item.id));
+  const amt = effectiveAmount(item);
+  const hasEval = item.eval !== null && item.eval !== undefined;
+  let val;
+  if (isEval && netMode === 'eval' && hasEval) {
+    const ev = effectiveEval(item), d = ev - amt, col = type === 'invest' ? OV_HEX.invest : OV_HEX.lock;
+    const w = ev > 0 ? Math.min(100, amt / Math.max(ev, amt) * 100) : 0;
+    val = `<div class="iv"><div class="iv-m ${valClass}">${fmtAbs(ev)}</div><div class="iv-s">원금 ${fmtAbs(amt)} · <span style="color:${d >= 0 ? 'var(--invest)' : 'var(--debt)'}">${d >= 0 ? '+' : '−'}${fmtAbs(d)}</span></div>`
+      + `<div class="iv-bar"><i style="width:100%;background:${col};opacity:.35"></i><i style="width:${w}%;background:${col}"></i></div></div>`;
+  } else val = `<div class="iv"><div class="iv-m ${valClass}">${sign} ${fmtAbs(amt)}</div></div>`;
+  return `<div class="item-row" onclick="openAdModal('${gid}','${item.id}')"><div><div class="item-name">${item.name}${item.owner === 'couple' ? ' 💑' : ''}</div>${noteLine}</div>${val}</div>`;
+}
+(function () { const r = renderAll; renderAll = function () { r.apply(this, arguments); renderOverview(); }; })();
 
 renderAll();
 </script>
