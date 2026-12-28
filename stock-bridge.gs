@@ -361,6 +361,16 @@ function holdingsOf(prefix) {
   arr(kr.Output_1).forEach(function (h) { var q = num(h.itg_bnc_qty); if (q) list.push({ mkt: 'KR', code: String(h.iem_cd).replace(/^A/, ''), name: h.iem_nm, qty: q }); });
   var gb = callAll(US_BAL, { act_no: a.acct_no, qut_iqr_dit_cd: '9', fc_sec_trd_nat_cd: '200', cur_cd: 'USD', xns_dit_cd: '0' });
   arr(gb.Output_1).forEach(function (h) { var q = num(h.cns_bse_bnc_qty); if (q) list.push({ mkt: 'US', code: String(h.iem_cd).trim(), name: h.iem_nm, qty: q }); });
-  return { ok: true, acct: prefix, ts: new Date().toISOString(), holdings: list };
+  // 보유 종목만 현재가도 같이 (평가금액 계산용). 장이 닫힌 시장은 저장해 둔 시세 사용
+  var cache = CacheService.getScriptCache(), saved = cache.getAll(list.map(function (h) { return 'Q_' + h.code; })) || {}, fx = 0;
+  var need = list.filter(function (h) { var v = saved['Q_' + h.code]; if (v && (isKr(h.code) ? !openKr() : !openUs())) { try { var q = JSON.parse(v); h.price = q.price; h.prev = q.prev; if (q.fx) fx = q.fx; return false; } catch (e) {} } return true; });
+  var qs = callMany(need.map(function (h) { return isKr(h.code) ? ['/krstock/quote/v1/currentPrice', { market_cd: 'UNT', iem_cd: h.code }] : ['/gbstock/quote/v1/current', { iem_cd: h.code }]; }));
+  need.forEach(function (h, i) {
+    var o = (qs[i] || {}).Output_0 || {};
+    if (isKr(h.code)) { h.price = num(o.stck_prpr); h.prev = num(o.stck_prdy_clpr); }
+    else { h.price = num(o.trdprc); h.prev = num(o.hst_trdprc); if (!fx) fx = num(o.currency_prc); }
+  });
+  if (!fx && list.some(function (h) { return h.mkt === 'US'; })) { var r3 = call('/gbstock/quote/v1/current', { iem_cd: 'SPY' }); fx = num((r3.Output_0 || {}).currency_prc); }
+  return { ok: true, acct: prefix, ts: new Date().toISOString(), fx: fx, holdings: list };
 }
 

@@ -929,7 +929,12 @@ function editCode(id) {
   s.code = v.trim().toUpperCase(); stSaveData(); renderTable(); nhSync(false);
 }
 var nhLast = null, nhHold = [];
-function nhPrices() { try { var c = JSON.parse(localStorage.getItem('stock-cache-v1')) || {}; return { q: c.quotes || {}, fx: c.fx || 0, ts: c.ts || '' }; } catch (e) { return { q: {}, fx: 0, ts: '' }; } }
+// 현재가: 잔고와 같이 받아 온 시세(nhQ). 아직 못 받았으면 주식 모니터링이 받아 둔 시세로 임시 표시
+var nhQ = null;
+function nhPrices() {
+  if (nhQ) return nhQ;
+  try { var c = JSON.parse(localStorage.getItem('stock-cache-v1')) || {}; return { q: c.quotes || {}, fx: c.fx || 0, ts: c.ts || '', old: 1 }; } catch (e) { return { q: {}, fx: 0, ts: '', old: 1 }; }
+}
 function nhMan(w) { var m = w / 10000; return (m >= 100 ? Math.round(m).toLocaleString('ko-KR') : m.toFixed(1)) + '만'; }
 function nhSync(manual) {
   var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
@@ -949,9 +954,10 @@ function nhSync(manual) {
     });
     var extra = (j.holdings || []).filter(function (h) { return !used[h.code]; }).map(function (h) { return h.name + ' ' + h.qty; });
     nhHold = j.holdings || [];
+    if (j.fx || nhHold.some(function (h) { return h.price; })) { var qq = {}; nhHold.forEach(function (h) { if (h.price) qq[h.code] = { mkt: h.mkt, price: h.price }; }); nhQ = { q: qq, fx: j.fx || 0, ts: j.ts }; }
     stSaveData(); render();
     var t = new Date(); nhLast = (t.getMonth() + 1) + '/' + t.getDate() + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
-    var pts = nhPrices().ts, ptxt = pts ? ' · 시세 ' + (new Date(pts).getMonth() + 1) + '/' + new Date(pts).getDate() + ' ' + String(new Date(pts).getHours()).padStart(2, '0') + ':' + String(new Date(pts).getMinutes()).padStart(2, '0') + ' 기준 (주식 모니터링)' : ' · 시세 없음 (주식 모니터링을 한 번 열어 주세요)';
+    var pts = nhPrices().ts, ptxt = !nhPrices().old ? ' · 현재가 같이 받음' : pts ? ' · 시세 ' + (new Date(pts).getMonth() + 1) + '/' + new Date(pts).getDate() + ' ' + String(new Date(pts).getHours()).padStart(2, '0') + ':' + String(new Date(pts).getMinutes()).padStart(2, '0') + ' 기준 (주식 모니터링)' : ' · 시세 없음 (주식 모니터링을 한 번 열어 주세요)';
     info.innerHTML = '나무 ' + NH_ACCT + ' 연동 · ' + nhLast + ptxt + (changed.length ? ' · <span style="color:var(--green)">바뀜 ' + changed.length + '개</span> (' + changed.join(', ') + ')' : ' · 변동 없음') +
       (extra.length ? '<br>계좌에만 있는 종목: ' + extra.join(', ') + ' (＋ 종목 추가에 티커를 넣으면 연결돼요)' : '');
   }).catch(function () { info.textContent = '불러오기 실패 (네트워크)'; });
