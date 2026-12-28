@@ -979,10 +979,9 @@ function renderTable() {
         ontouchmove="cancelLongPress()"
       >${s.name}<span class="code-tag" onclick="event.stopPropagation();editCode(${s.id})">${s.code || '티커 없음'}</span></td>
       <td class="expert-qty"><input class="inline-input" type="number" value="${s.expertQty}" onchange="updateExpert(${s.id}, this.value)" style="color:#d4a853;"></td>
-      <td style="white-space:nowrap;">
-        <input class="inline-input${s.code ? ' qty-synced' : ''}" type="number" value="${s.myQty}" onchange="updateMyQty(${s.id}, this.value)" style="color:var(--green);width:40px;text-align:center;">
-        <button onclick="adjustMyQty(${s.id},1)" class="adj-btn">+</button>
-        <button onclick="adjustMyQty(${s.id},-1)" class="adj-btn">−</button>
+      <td style="white-space:nowrap;">${s.code
+        ? `<span class="qty-synced" style="display:inline-block;min-width:40px;text-align:center;font-family:var(--mono);color:var(--green);padding:4px 0">${s.myQty}</span>` /* 나무 계좌 수량 (자동) */
+        : `<input class="inline-input" type="number" value="${s.myQty}" onchange="updateMyQty(${s.id}, this.value)" style="color:var(--green);width:40px;text-align:center;">`}
       </td>
       <td class="${diffClass}">${diff === 0 ? '0' : diffText}</td>
     </tr>`;
