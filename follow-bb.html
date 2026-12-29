@@ -708,13 +708,14 @@ tr.drag-over { border-top: 2px solid var(--accent); }
 
   <!-- TRADE INPUT -->
   <div class="bb-card">
-    <div class="bb-card-header" style="cursor:default;">
+    <div class="bb-card-header" onclick="toggleTrade()">
       <div class="bb-card-header-left">
         <span class="bb-card-header-tag">TRADE</span>
         <span class="bb-card-header-title">거래 입력</span>
       </div>
+      <span class="bb-card-chevron" id="tradeChevron">▼</span>
     </div>
-    <div class="bb-card-body">
+    <div class="bb-card-body" id="tradeBody" style="display:none;">
       <div class="trade-fields">
         <div class="field">
           <label>종목</label>
@@ -822,6 +823,13 @@ function getPortVal(id) {
   return parseInt(el.value.replace(/[^0-9]/g, '')) || 0;
 }
 
+// 거래 입력 카드: 포트폴리오 요약처럼 접힌 채로 시작
+function toggleTrade() {
+  const body = document.getElementById('tradeBody');
+  const isHidden = body.style.display === 'none';
+  body.style.display = isHidden ? 'block' : 'none';
+  document.getElementById('tradeChevron').textContent = isHidden ? '▲' : '▼';
+}
 function togglePort() {
   const body = document.getElementById('portBody');
   const chevron = document.getElementById('portChevron');
