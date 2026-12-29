@@ -148,7 +148,13 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .sig div:last-child{border-bottom:0}
 .sig div.pos{background:rgba(48,204,90,.08);box-shadow:inset 3px 0 0 #30cc5a}
 .sig div.neg{background:rgba(246,53,56,.08);box-shadow:inset 3px 0 0 #f63538}
-.sig div.neu{background:color-mix(in srgb,var(--accent) 6%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+.sig div.neu{background:color-mix(in srgb,var(--amber) 7%,transparent);box-shadow:inset 3px 0 0 var(--amber)}
+/* 신호 줄: 카드 둥근 모서리 밖으로 안 나가게, 태그 폭 통일, 누르면 이평선 팝업 */
+#sigCard{overflow:hidden}
+.sig div{cursor:pointer;align-items:flex-start}
+.sig div::after{content:'›';margin-left:auto;padding-left:6px;color:var(--fg3);font-size:15px;line-height:1.2}
+.sig div:active{filter:brightness(.95)}
+.sig .k{min-width:58px;text-align:center;margin-top:1px;border-radius:5px}
 .sig .k{font-family:'IBM Plex Mono',monospace;font-size:9px;padding:1px 5px;border:1px solid;flex:none}
 .t,.hrow{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hrow .badge,.hrow .mk{flex:none;white-space:nowrap}
@@ -719,11 +725,11 @@ function renderMA(d, rows) {
   var sig = [];
   list.forEach(function (x) {
     x.info.sig.forEach(function (s) {
-      sig.push(s.k === 'g' ? '<div class="pos"><span class="k" style="color:#30cc5a;border-color:rgba(48,204,90,.5)">GOLDEN</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 위로 (' + s.day + ')</span></div>'
-                           : '<div class="neg"><span class="k" style="color:#f63538;border-color:rgba(246,53,56,.5)">DEAD</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 아래로 (' + s.day + ')</span></div>');
+      sig.push(s.k === 'g' ? '<div class="pos" data-code="' + esc(x.code) + '"><span class="k" style="color:#30cc5a;border-color:rgba(48,204,90,.5)">GOLDEN</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 위로 (' + s.day + ')</span></div>'
+                           : '<div class="neg" data-code="' + esc(x.code) + '"><span class="k" style="color:#f63538;border-color:rgba(246,53,56,.5)">DEAD</span><span><b>' + esc(x.name) + '</b> 20일선이 60일선 아래로 (' + s.day + ')</span></div>');
     });
     x.info.dev.forEach(function (v, i) {
-      if (i > 0 && v != null && Math.abs(v) <= 1) sig.push('<div class="neu"><span class="k" style="color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)">TOUCH</span><span><b>' + esc(x.name) + '</b> ' + MAS[i] + '일선 근접 (' + (v > 0 ? '+' : '') + v.toFixed(1) + '%) · ' + (v > 0 ? '위에 있는 저항선' : '아래에 있는 지지선') + '</span></div>');
+      if (i > 0 && v != null && Math.abs(v) <= 1) sig.push('<div class="neu" data-code="' + esc(x.code) + '"><span class="k" style="color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,transparent)">TOUCH</span><span><b>' + esc(x.name) + '</b> ' + MAS[i] + '일선 근접 (' + (v > 0 ? '+' : '') + v.toFixed(1) + '%) · ' + (v > 0 ? '위에 있는 저항선' : '아래에 있는 지지선') + '</span></div>');
     });
   });
   var ord = { pos: 0, neu: 1, neg: 2 };
@@ -731,6 +737,7 @@ function renderMA(d, rows) {
   $('sigCard').hidden = !sig.length;
   $('sigList').innerHTML = sig.join('');
 }
+$('sigList').addEventListener('click', function (e) { var c = e.target.closest('[data-code]'); if (c) openMA(c.dataset.code); });
 $('maSeg').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   maView.mode = b.dataset.v; lsSet('stock-ma-view', maView); render();

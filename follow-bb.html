@@ -387,6 +387,7 @@ tr.drag-over { border-top: 2px solid var(--accent); }
 /* ── Portfolio grid ── */
 .port-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; }
 .port-2col > * { min-width: 0; }
+.nh-stale #port-my-acct, .nh-stale #port-my-dep { opacity: .5; }
 .port-calc.port-sky.port-short, [data-theme="light"] .port-calc.port-sky.port-short { color: var(--red) !important; font-weight: 800; }
 /* 표: 미주은 · 내 잔고 가운데 정렬 */
 .st-table th:nth-child(2), .st-table td:nth-child(2), .st-table th:nth-child(3), .st-table td:nth-child(3) { text-align: center !important; }
@@ -985,7 +986,17 @@ function nhSync(manual) {
   var cfg = null; try { cfg = JSON.parse(localStorage.getItem('stock-cfg-v1')); } catch (e) {}
   var info = document.getElementById('nhSyncInfo');
   if (!cfg || !cfg.url) { info.textContent = '주식 모니터링 앱의 다리 연결이 필요해요'; return; }
-  info.textContent = '나무 ' + NH_ACCT + ' 잔고 불러오는 중…';
+  // 지난번에 받은 값을 먼저 보여주고 (흐리게), 새 값이 오면 바꿈
+  var last = null; try { last = JSON.parse(localStorage.getItem('follow-nh-last')); } catch (e) {}
+  if (last && last.ok) {
+    nhHold = last.holdings || [];
+    var q0 = {}; nhHold.forEach(function (h) { if (h.price) q0[h.code] = { mkt: h.mkt, price: h.price }; });
+    if (last.fx || Object.keys(q0).length) nhQ = { q: q0, fx: last.fx || 0, ts: last.ts };
+    nhAcctRender(last); render();
+    document.getElementById('portBody').classList.add('nh-stale');
+    var lt = new Date(last.ts || Date.now());
+    info.textContent = '지난 값 (' + (lt.getMonth() + 1) + '/' + lt.getDate() + ' ' + String(lt.getHours()).padStart(2, '0') + ':' + String(lt.getMinutes()).padStart(2, '0') + ') 보여주는 중 · 새로 받는 중…';
+  } else info.textContent = '나무 ' + NH_ACCT + ' 잔고 불러오는 중…';
   var u = cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'pass=' + encodeURIComponent(cfg.pass) + '&action=holdings&acct=' + NH_ACCT;
   fetch(u).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.ok) { info.textContent = '불러오기 실패: ' + ((j && (j.error || j.rsp_msg)) || '응답 없음'); return; }
@@ -999,6 +1010,8 @@ function nhSync(manual) {
     });
     var extra = (j.holdings || []).filter(function (h) { return !used[h.code]; }).map(function (h) { return h.name + ' ' + h.qty; });
     nhHold = j.holdings || [];
+    try { localStorage.setItem('follow-nh-last', JSON.stringify(j)); } catch (e) {}
+    document.getElementById('portBody').classList.remove('nh-stale');
     if (j.fx || nhHold.some(function (h) { return h.price; })) { var qq = {}; nhHold.forEach(function (h) { if (h.price) qq[h.code] = { mkt: h.mkt, price: h.price }; }); nhQ = { q: qq, fx: j.fx || 0, ts: j.ts }; }
     nhAcctRender(j);
     stSaveData(); render();

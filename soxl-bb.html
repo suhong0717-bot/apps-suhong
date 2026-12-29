@@ -1234,7 +1234,7 @@ function sxRedraw(canvasId) {
       if (v === null || v === undefined || isNaN(v)) return;
       const x = xPos(i), y = yPos(v);
       const isActive = i === activeIdx;
-      ctx.beginPath(); ctx.arc(x, y, isActive ? 5.5 : 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, isActive ? 5.5 : 2.4, 0, Math.PI * 2); ctx.fill();
       if (isActive) {
         ctx.save();
         ctx.strokeStyle = TC('bg'); ctx.lineWidth = 2;
