@@ -1051,10 +1051,11 @@ function showToast(msg, type) {
     if (ym < '2026-12') return 0;
     return m.tasks.filter(function (t) { return t.day <= now.getDate() && !done[t.id]; }).length;
   }
-  // 팔로우: 차이가 1주 이상 벌어진 종목 (앱의 '차이' 색 기준과 같음)
+  // 팔로우: 차이가 1주 이상 벌어진 종목 (앱의 '차이' 색 기준과 같음) + 예수금이 비율 반영 현금보다 적으면 1
   function follow() {
-    var d = J('stock-tracker-data', null); if (!d || !d.stocks) return 0; var R = d.RATIO || 15;
-    return d.stocks.filter(function (s) { var x = Math.round((s.expertQty / R - s.myQty) * 10) / 10; return !(x > -1 && x <= 0); }).length;
+    var dp = J('follow-dep-v1', null), sh = dp && dp.dep < dp.cash ? 1 : 0;
+    var d = J('stock-tracker-data', null); if (!d || !d.stocks) return sh; var R = d.RATIO || 15;
+    return sh + d.stocks.filter(function (s) { var x = Math.round((s.expertQty / R - s.myQty) * 10) / 10; return !(x > -1 && x <= 0); }).length;
   }
   // 주식 모니터링: 손절가·목표가에 닿은 종목 (마지막으로 받은 시세 기준)
   function stock() {
