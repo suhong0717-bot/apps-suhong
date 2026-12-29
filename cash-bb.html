@@ -36,7 +36,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 
 
 /* ── 탭 · 월 이동 ── */
-.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);background:var(--bg2)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border);background:var(--bg2)}
 .tabs button{background:none;border:0;color:var(--fg3);font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;padding:10px 0;cursor:pointer;border-bottom:2px solid transparent}
 .tabs button.on{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,107,0,.06)}
 .mnav{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -146,6 +146,29 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#111;font-weight:600}
 .btn.del{flex:none;color:var(--red);border-color:rgba(255,61,61,.4);background:none;padding:11px 14px}
 .err{color:var(--red);font-size:11px;min-height:14px}
+
+/* ── 세금 탭 ── */
+#vTax .card{overflow:hidden}
+.tx-m{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:11px 12px;border-bottom:1px solid var(--border)}
+.tx-m:last-child{border-bottom:0}
+.tx-m .mo{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;color:var(--fg2);text-align:center}
+.tx-m .mo small{display:block;font-size:9px;font-weight:400;color:var(--fg3);margin-top:1px}
+.tx-m .nm{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+.tx-m .nm i{width:8px;height:8px;border-radius:2px;flex:none}
+.tx-m .sb{font-size:11px;color:var(--fg3);margin-top:3px}
+.tx-m .am{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700;white-space:nowrap}
+.tx-m .st{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;margin-top:4px}
+.tx-m .st.paid{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.tx-m .st.now{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.tx-m .st.due{color:var(--red);background:color-mix(in srgb,var(--red) 14%,transparent)}
+.tx-m .st.exp{color:var(--fg3);border:1px dashed var(--border)}
+.tx-m.cur{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.tx-m.exp .am{color:var(--fg3);font-weight:500}
+.tx-l{display:grid;grid-template-columns:78px 1fr auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px}
+.tx-l:last-child{border-bottom:0}
+.tx-l .d{font-family:'IBM Plex Mono',monospace;color:var(--fg2);font-size:11px}
+.tx-l .a{font-family:'IBM Plex Mono',monospace;font-weight:600}
+.tx-y{padding:6px 12px;background:var(--bg3);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--fg2);display:flex;justify-content:space-between}
 </style>
 <script src="theme.js"></script>
 </head>
@@ -165,7 +188,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
     <div class="hd"><span class="tag">TOSS</span><b>확인 대기</b><span class="r" id="pendCnt"></span></div>
     <div id="pendList"></div>
   </div>
-  <div class="tabs" id="tabs"><button data-t="river">월별</button><button data-t="year">연간</button></div>
+  <div class="tabs" id="tabs"><button data-t="river">월별</button><button data-t="year">연간</button><button data-t="tax">세금</button></div>
 
   <!-- 0: 흐름 (기간 · 잔고 강) -->
   <div id="vRiver" style="display:flex;flex-direction:column;gap:12px">
@@ -228,6 +251,30 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
       <div id="odd"></div>
     </div>
   </div>
+
+  <!-- 세금: 연간 납부 일정 (플래너). 지난 내역은 아래 TAX_SEED, 앞으로는 '세금' 유형 기록이 자동으로 붙음 -->
+  <div id="vTax" style="display:none;flex-direction:column;gap:12px">
+    <div class="mnav"><button id="tPrev">‹</button><div style="text-align:center"><b id="tLbl"></b><small id="tSub"></small></div><button id="tNext">›</button></div>
+    <div class="card"><div class="stats">
+      <div><span class="lbl">한 해 세금</span><b id="tTot"></b><small id="tTotS"></small></div>
+      <div><span class="lbl">매달 모아둘 돈</span><b class="ac" id="tAvg"></b><small>한 해 ÷ 12</small></div>
+      <div><span class="lbl">다음 세금</span><b id="tNext1" style="font-size:14px"></b><small id="tNext1S"></small></div>
+    </div></div>
+    <div class="card">
+      <div class="hd"><span class="tag">TAX</span><b>납부 일정</b><span class="r">정규 납부월 기준</span></div>
+      <div id="tPlan"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="tag">BAR</span><b>달별 세금</b><span class="r" id="tBarR"></span></div>
+      <div class="sk" id="tBar"></div>
+      <div class="legend" id="tLeg"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><span class="tag">LOG</span><b>낸 기록</b><span class="r">최근 순</span></div>
+      <div id="tLog"></div>
+    </div>
+    <div class="note" style="padding:0 2px">앞으로 세금은 월별 탭에서 '어디로 나갔나 = 세금'으로 기록하면 여기 일정에 자동으로 채워져요. 이름에 자동차세 · 재산세 · 주민세 · 지방소득세가 들어가면 돼요</div>
+  </div>
 </div>
 
 <button class="fab" onclick="openSheet()">＋ 추가</button>
@@ -271,7 +318,8 @@ var GROUPS = [
   { id: 'cardw', l: '희 카드', c: '#ff5fa2', sug: ['희 카드값'], who: '아내' },
   { id: 'kid', l: '육아', c: '#8ee09a', sug: ['유찬 육아용품', '분유·기저귀', '병원', '어린이집'] },
   { id: 'spc', l: '특별지출', c: '#b07cf0', sug: ['경조사', '여행', '의료', '가전·가구', '명절'] },
-  { id: 'save', l: '저축·투자', c: '#8b93a3', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] }
+  { id: 'save', l: '저축·투자', c: '#8b93a3', sug: ['적금', '주식', '연금', '청약', '증여(유찬)'] },
+  { id: 'tax', l: '세금', c: '#e08a3c', sug: ['자동차세', '재산세', '주민세', '지방소득세'] }
 ];
 var IN_SUG = ['남편 급여', '아내 급여', '성과급', '육아휴직 급여', '부수입', '이자·배당', '축의·용돈', '기타'];
 // 들어온 돈 범주 (나간 돈의 '어디로 나갔나'처럼)
@@ -310,7 +358,7 @@ function sum(list) { return list.reduce(function (a, r) { return a + r.amt; }, 0
 function ofM(ym) { return data.filter(function (r) { return r.ym === ym; }); }
 var ST = (function () { try { return JSON.parse(localStorage.getItem('cashflow-ui')) || {}; } catch (e) { return {}; } })();
 function saveUi() { try { localStorage.setItem('cashflow-ui', JSON.stringify(ST)); } catch (e) {} }
-var cur = ST.ym || nowYm(), tab = ST.tab === 'year' ? 'year' : 'river', rvMode = 'name', open = {};
+var cur = ST.ym || nowYm(), tab = ST.tab === 'year' || ST.tab === 'tax' ? ST.tab : 'river', rvMode = 'name', open = {};
 
 /* 수입원 색: 이름별로 고정 (모든 달에서 같은 색) */
 var inColor = {};
@@ -331,7 +379,8 @@ function render() {
   $('vRiver').style.display = tab === 'river' ? 'flex' : 'none';
   $('vFlow').style.display = tab === 'flow' ? 'flex' : 'none';
   $('vYear').style.display = tab === 'year' ? 'flex' : 'none';
-  if (tab === 'river') renderRiver(); else if (tab === 'flow') renderFlow(); else renderYear();
+  $('vTax').style.display = tab === 'tax' ? 'flex' : 'none';
+  if (tab === 'river') renderRiver(); else if (tab === 'flow') renderFlow(); else if (tab === 'tax') renderTax(); else renderYear();
 }
 
 /* ── 0. 흐름 (기간 · 잔고 강) ── */
@@ -598,6 +647,111 @@ function copyPrev() {
 $('copyBtn').onclick = copyPrev;
 $('mPrev').onclick = function () { cur = addM(cur, -1); open = {}; upto = 31; ST.ym = cur; saveUi(); render(); };
 $('mNext').onclick = function () { cur = addM(cur, 1); open = {}; upto = 31; ST.ym = cur; saveUi(); render(); };
+
+/* ── 세금 탭: 연간 납부 일정 ──
+   TAX_SEED = 예전 아티팩트 '부부 공동지출 플로우'에서 옮긴 2025~2026.11 지방세 11건 (실제 납부일 · 귀속 · 금액)
+   앞으로 낸 세금 = 이 앱의 '세금' 유형 기록. 이름으로 세목을 알아내고, 그 해 아직 안 채워진 가장 가까운 일정에 붙임 */
+var TAX_C = { '자동차세': '#3987e5', '재산세': '#d95926', '주민세': '#9085e9', '지방소득세': '#c98500' };
+var TAX_SCHED = [ // 정규 납부월
+  { m: 5, tax: '지방소득세', p: '', sub: '해외주식 양도소득 신고' },
+  { m: 6, tax: '자동차세', p: '1기', sub: '1~6월분' },
+  { m: 7, tax: '재산세', p: '1기', sub: '주택 절반' },
+  { m: 8, tax: '주민세', p: '', sub: '개인분' },
+  { m: 9, tax: '재산세', p: '2기', sub: '주택 나머지 절반' },
+  { m: 12, tax: '자동차세', p: '2기', sub: '7~12월분' }
+];
+var TAX_SEED = [
+  { date: '2026-11-04', tax: '재산세', due: '2026-09', amt: 245080 },
+  { date: '2026-08-16', tax: '주민세', due: '2026-08', amt: 12500 },
+  { date: '2026-07-24', tax: '자동차세', due: '2026-06', amt: 334340 },
+  { date: '2026-07-23', tax: '재산세', due: '2026-07', amt: 237960 },
+  { date: '2026-05-21', tax: '지방소득세', due: '2026-05', amt: 245230 },
+  { date: '2025-12-21', tax: '자동차세', due: '2025-12', amt: 324610 },
+  { date: '2025-11-07', tax: '주민세', due: '2025-08', amt: 12870 },
+  { date: '2025-11-07', tax: '재산세', due: '2025-09', amt: 228930 },
+  { date: '2025-07-27', tax: '재산세', due: '2025-07', amt: 222280 },
+  { date: '2025-06-30', tax: '자동차세', due: '2025-06', amt: 324610 },
+  { date: '2025-05-16', tax: '지방소득세', due: '2025-05', amt: 456110 }
+];
+var taxYear = new Date().getFullYear();
+function taxOf(name) { var m = /자동차세|재산세|주민세|지방소득세/.exec(name || ''); return m ? m[0] : null; }
+// 낸 기록 전부 (예전 + 이 앱 기록) → 각 기록이 어느 해 어느 일정에 해당하는지(due) 붙임
+function taxPaid() {
+  var list = TAX_SEED.map(function (x) { return { date: x.date, tax: x.tax, due: x.due, amt: x.amt, src: 'seed' }; });
+  var taken = {}; list.forEach(function (x) { taken[x.due + x.tax] = 1; });
+  data.filter(function (r) { return r.kind === 'out' && r.grp === 'tax'; }).sort(function (a, b) { return itemN(a) - itemN(b); }).forEach(function (r) {
+    var t = taxOf(r.name) || '기타 세금', d = diso(itemN(r)), y = +d.slice(0, 4), m = +d.slice(5, 7), due = null;
+    // 그 해 · 그 달 이전 일정 중 안 채워진 가장 늦은 것, 없으면 작년 마지막 일정 (예: 1월에 낸 12월분)
+    for (var yy = y; yy >= y - 1 && !due; yy--) {
+      var c = TAX_SCHED.filter(function (s) { return s.tax === t && (yy < y || s.m <= m) && !taken[yy + '-' + String(s.m).padStart(2, '0') + t]; });
+      if (c.length) due = yy + '-' + String(c[c.length - 1].m).padStart(2, '0');
+    }
+    if (!due) due = d.slice(0, 7);
+    taken[due + t] = 1;
+    list.push({ date: d, tax: t, due: due, amt: r.amt, src: 'app', name: r.name });
+  });
+  return list;
+}
+function taxPlan(y) { // 그 해 일정 + 낸 기록 + 예상 금액(작년 같은 일정)
+  var paid = taxPaid(), today = diso(todayN()), ym = today.slice(0, 7);
+  return TAX_SCHED.map(function (s) {
+    var due = y + '-' + String(s.m).padStart(2, '0'), prev = (y - 1) + '-' + String(s.m).padStart(2, '0');
+    var p = paid.filter(function (x) { return x.due === due && x.tax === s.tax; });
+    var last = paid.filter(function (x) { return x.due === prev && x.tax === s.tax; });
+    var amt = p.length ? sum(p) : last.length ? sum(last) : 0;
+    var st = p.length ? 'paid' : due === ym ? 'now' : due < ym ? 'due' : 'exp';
+    return { s: s, due: due, paid: p, amt: amt, est: !p.length, st: st };
+  });
+}
+function renderTax() {
+  var y = taxYear, plan = taxPlan(y), ym = diso(todayN()).slice(0, 7);
+  $('tLbl').textContent = y + '년';
+  var nPaid = plan.filter(function (x) { return x.st === 'paid'; }).length;
+  $('tSub').textContent = nPaid + ' / ' + plan.length + '건 냄';
+  var tot = plan.reduce(function (a, x) { return a + x.amt; }, 0), est = plan.some(function (x) { return x.est && x.amt; });
+  $('tTot').textContent = tot ? man(tot) : '–';
+  $('tTotS').textContent = est ? '예상 포함' : '낸 금액';
+  $('tAvg').textContent = tot ? man(tot / 12) : '–';
+  // 다음 세금: 오늘 이후 아직 안 낸 첫 일정 (올해 → 내년)
+  var nx = taxPlan(+ym.slice(0, 4)).concat(taxPlan(+ym.slice(0, 4) + 1)).find(function (x) { return !x.paid.length && x.due >= ym; });
+  $('tNext1').textContent = nx ? (+nx.due.slice(5)) + '월 ' + nx.s.tax : '–';
+  $('tNext1S').textContent = nx ? (nx.amt ? '약 ' + man(nx.amt) : '금액 미정') + (nx.due.slice(0, 4) != ym.slice(0, 4) ? ' · ' + nx.due.slice(0, 4) : '') : '';
+  // 일정
+  var ST_L = { paid: '냄', now: '이번 달', due: '안 냄?', exp: '예정' };
+  $('tPlan').innerHTML = plan.map(function (x) {
+    var pd = x.paid.length ? x.paid.map(function (p) { return (+p.date.slice(5, 7)) + '/' + (+p.date.slice(8)); }).join(', ') : '';
+    var late = x.paid.length && x.paid[0].date.slice(0, 7) !== x.due ? ' · ' + (+x.paid[0].date.slice(5, 7)) + '월에 냄' : '';
+    return '<div class="tx-m' + (x.st === 'now' ? ' cur' : '') + (x.est ? ' exp' : '') + '"><div class="mo">' + x.s.m + '월<small>16~말일</small></div>'
+      + '<div style="min-width:0"><div class="nm"><i style="background:' + TAX_C[x.s.tax] + '"></i>' + x.s.tax + (x.s.p ? ' ' + x.s.p : '') + '</div><div class="sb">' + x.s.sub + (pd ? ' · ' + pd + ' 납부' + late : '') + '</div></div>'
+      + '<div style="text-align:right"><div class="am">' + (x.amt ? (x.est ? '약 ' : '') + x.amt.toLocaleString('ko-KR') : '–') + '</div><span class="st ' + x.st + '">' + ST_L[x.st] + '</span></div></div>';
+  }).join('');
+  // 달별 막대 (낸 것 = 색, 예상 = 점선)
+  var W = 360, H = 150, L = 30, R = 6, T = 10, B = 20, bw = (W - L - R) / 12;
+  var mv = []; for (var m = 1; m <= 12; m++) mv.push(plan.filter(function (x) { return x.s.m === m; }));
+  var mx = Math.max.apply(null, mv.map(function (a) { return a.reduce(function (s2, x) { return s2 + x.amt; }, 0); }).concat([1]));
+  var top = mx > 400000 ? Math.ceil(mx / 200000) * 200000 : Math.ceil(mx / 100000) * 100000, sc = (H - T - B) / top, g = '';
+  [0, top / 2, top].forEach(function (v) { var yy = H - B - v * sc; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--border)"/><text x="' + (L - 4) + '" y="' + (yy + 3) + '" text-anchor="end" font-size="9" fill="var(--fg3)">' + (v ? Math.round(v / MAN) + '만' : '0') + '</text>'; });
+  mv.forEach(function (a, i) {
+    var x = L + i * bw + bw * .2, w = bw * .6, base = 0;
+    a.forEach(function (it) { if (!it.amt) return; var h = it.amt * sc, yy = H - B - base - h;
+      g += it.est ? '<rect x="' + (x + .5) + '" y="' + yy + '" width="' + (w - 1) + '" height="' + h + '" rx="2" fill="none" stroke="' + TAX_C[it.s.tax] + '" stroke-dasharray="3 3"/>' : '<rect x="' + x + '" y="' + yy + '" width="' + w + '" height="' + h + '" rx="2" fill="' + TAX_C[it.s.tax] + '"/>'; base += h; });
+    g += '<text x="' + (L + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="9" fill="' + (y + '-' + String(i + 1).padStart(2, '0') === ym ? 'var(--accent)' : 'var(--fg3)') + '">' + (i + 1) + '</text>';
+  });
+  $('tBar').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+  $('tBarR').textContent = '색 = 낸 것 · 점선 = 예정';
+  $('tLeg').innerHTML = Object.keys(TAX_C).map(function (k) { return '<span><i style="background:' + TAX_C[k] + '"></i>' + k + '</span>'; }).join('');
+  // 낸 기록 (전체, 해마다 묶음)
+  var all = taxPaid().sort(function (a, b) { return b.date.localeCompare(a.date); }), h = '', cy = '';
+  all.forEach(function (x) {
+    var yy = x.date.slice(0, 4);
+    if (yy !== cy) { cy = yy; h += '<div class="tx-y"><span>' + yy + '년 납부</span><span>' + sum(all.filter(function (z) { return z.date.slice(0, 4) === yy; })).toLocaleString('ko-KR') + '</span></div>'; }
+    var per = TAX_SCHED.find(function (s) { return s.tax === x.tax && s.m === +x.due.slice(5); });
+    h += '<div class="tx-l"><span class="d">' + x.date.slice(2).replace(/-/g, '.') + '</span><span><i style="display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:6px;background:' + (TAX_C[x.tax] || 'var(--fg3)') + '"></i>' + x.tax + ' <span style="color:var(--fg3)">' + x.due.slice(2, 4) + '년' + (per && per.p ? ' ' + per.p + '분' : '') + '</span></span><span class="a">' + x.amt.toLocaleString('ko-KR') + '</span></div>';
+  });
+  $('tLog').innerHTML = h || '<div class="empty">아직 기록이 없어요</div>';
+}
+$('tPrev').addEventListener('click', function () { taxYear--; renderTax(); });
+$('tNext').addEventListener('click', function () { taxYear++; renderTax(); });
 $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; ST.tab = tab; saveUi(); render(); window.scrollTo(0, 0); });
 
 /* ── B. 월별 ── */
