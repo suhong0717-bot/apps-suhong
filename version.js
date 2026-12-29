@@ -2,10 +2,11 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v10.97';
+  var VERSION = 'v11.00';
 
   var LOG = {
     index: [
+      ['v11.00', 'v11 테마: 어두운(Revolut 풍) · 밝은(Wise 풍) · 폰 설정 따라감, 상단 버튼으로 전환'],
       ['v10.97', '앱 카드 빨간 숫자 배지 (속슬 입력 대기 · 토스 대기 · 월간 체크 · 팔로우 차이 · 손절/목표가) + 홈 아이콘 숫자 + 백업 7일 경고'],
       ['v10.93', '앱을 주식 · 자산 · 기타 대분류로 묶음'],
       ['v10.82', '월간 체크 앱 추가'],
@@ -46,6 +47,7 @@
       ['v08.07q', '뒤로가기 팝업']
     ],
     asset: [
+      ['v11.00', 'v11 테마 적용'],
       ['v10.93', '자산 구조 원형 그래프 + 카드 디자인 정리'],
       ['v10.79', '휴대폰 뒤로 가기 시 팝업만 닫힘'],
       ['v10.28', '페이지 확대 막기'],
@@ -106,6 +108,7 @@
       ['v10.82', '초기 출시 (달이 아래로 이어지는 목록 · 오늘 줄 · 달마다 체크)']
     ],
     cash: [
+      ['v11.00', 'v11 테마 적용 (흐름도 색도 테마 따라감)'],
       ['v10.77', '누구 입력·사람별 보기 삭제'],
       ['v10.76', '탭: 월별 · 연간 (한 달 탭 삭제, 연간 막대그래프 부활 · 수입은 범주별)'],
       ['v10.75', '자금 흐름도 높이 450px'],
@@ -174,7 +177,7 @@
       d.style.cssText = "font:10px/1.9 'IBM Plex Mono',monospace;white-space:nowrap;" + (i ? 'opacity:.55;' : '');
       var b = document.createElement('b');
       b.textContent = r[0];
-      if (!i) b.style.color = '#ff6b00';
+      if (!i) b.style.color = (window.BBT ? BBT.accText : '#ff6b00');
       d.appendChild(b);
       d.appendChild(document.createTextNode(' · ' + r[1]));
       if (bare) d.style.padding = '0 12px';

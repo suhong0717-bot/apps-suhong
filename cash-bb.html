@@ -147,6 +147,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .btn.del{flex:none;color:var(--red);border-color:rgba(255,61,61,.4);background:none;padding:11px 14px}
 .err{color:var(--red);font-size:11px;min-height:14px}
 </style>
+<script src="theme.js"></script>
 </head>
 <body>
 
@@ -256,6 +257,9 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 </div>
 
 <script>
+// 테마 색 (theme.js의 BBT). 그림 색은 여기서 가져오고 테마가 바뀌면 다시 그림
+function TC(k) { return (window.BBT || {})[k] || ({ viz: '#ff6b00', fg: '#e8eaf0', fg2: '#a0a8b8', fg3: '#556070', bg: '#0f1318', r: '#ff3d3d', g: '#00c851' })[k]; }
+window.bbThemeRedraw = function () { try { render(); } catch (e) {} };
 var KEY = 'cashflow-v1';
 var MAN = 10000;
 var GROUPS = [
@@ -280,8 +284,8 @@ var IN_GROUPS = [
 function inG(id) { return IN_GROUPS.find(function (g) { return g.id === id; }) || IN_GROUPS[3]; }
 function guessIn(name) { return /남편|수홍|성과급/.test(name) ? 'ih' : /아내|육아휴직/.test(name) ? 'iw' : /수당|부모급여|아동/.test(name) ? 'ik' : 'ie'; }
 var WHO = ['남편', '아내', '공동'];
-var WHO_C = { '남편': '#3dd6b0', '아내': '#ff7eb6', '공동': '#a0a8b8' };
-var IN_C = ['#00c851', '#3dd6b0', '#7ee2a8', '#2e9e62', '#b5f0c9', '#5fd18e', '#1f7a4d', '#c8f2d8'];
+var WHO_C = { '남편': '#3dd6b0', '아내': '#ff7eb6', '공동': TC('fg2') };
+var IN_C = [TC('g'), '#3dd6b0', '#7ee2a8', '#2e9e62', '#b5f0c9', '#5fd18e', '#1f7a4d', '#c8f2d8'];
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
@@ -405,7 +409,7 @@ function drawRiver(start, end, evs) {
     return o;
   }
   var Lc = nodesOf(ins, true), Rc = nodesOf(outs, false);
-  var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: '#ff6b00', wall: 1 }, eN = { l: md(end) + (end > todayN() ? ' 예상 잔고' : ' 잔고'), v: Math.max(0, E), c: '#ff6b00', wall: 1 };
+  var sN = { l: md(start + 1) + ' 시작 잔고', v: Math.max(0, S), c: TC('viz'), wall: 1 }, eN = { l: md(end) + (end > todayN() ? ' 예상 잔고' : ' 잔고'), v: Math.max(0, E), c: TC('viz'), wall: 1 };
   // 왼쪽: 시작 잔고가 맨 위, 그 아래로 들어온 돈이 날짜순으로 더해짐 / 오른쪽: 나간 돈이 날짜순으로 위에서부터, 맨 아래 남은 잔고
   Lc.unshift(sN); Rc.push(eN);
   var tot = Math.max(1, Lc.reduce(function (a, n) { return a + n.v; }, 0), Rc.reduce(function (a, n) { return a + n.v; }, 0));
@@ -428,17 +432,17 @@ function drawRiver(start, end, evs) {
   Lc.forEach(function (n) { var h = n.v / tot * BAR; s += flow(xL + nw, n.y, n.h, xM, oy, h, n.c, n.wall ? .42 : .3); oy += h; });
   oy = my;
   Rc.forEach(function (n) { var h = n.v / tot * BAR; s += flow(xM + nw, oy, h, xR, n.y, n.h, n.c, n.wall ? .42 : .3); oy += h; });
-  s += '<rect x="' + xM + '" y="' + my + '" width="' + nw + '" height="' + mh + '" fill="#ff6b00"/>';
-  s += '<text x="' + (xM + nw / 2) + '" y="' + (my - 6) + '" text-anchor="middle" font-size="10" fill="#ff6b00" font-family="IBM Plex Mono,monospace">통장</text>';
+  s += '<rect x="' + xM + '" y="' + my + '" width="' + nw + '" height="' + mh + '" fill="' + TC('viz') + '"/>';
+  s += '<text x="' + (xM + nw / 2) + '" y="' + (my - 6) + '" text-anchor="middle" font-size="10" fill="' + TC('viz') + '" font-family="IBM Plex Mono,monospace">통장</text>';
   function lbl(n, x, an) {
     var cy = n.y + n.h / 2, big = n.wall, sl = Math.max(n.h + gap, SLOT);
     if (!big && sl < 26) { // 찌부 모드: 한 줄로, 칸 높이에 맞춰 글자 줄임
       var fs = Math.max(6, Math.min(10.5, sl - 3));
-      return '<text x="' + x + '" y="' + (cy + fs * .36) + '" font-size="' + fs + '" fill="#e8eaf0" text-anchor="' + an + '">' + esc(n.l) +
-        ' <tspan fill="#a0a8b8" font-family="IBM Plex Mono,monospace" font-size="' + Math.max(5.5, fs - 1) + '">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</tspan></text>';
+      return '<text x="' + x + '" y="' + (cy + fs * .36) + '" font-size="' + fs + '" fill="' + TC('fg') + '" text-anchor="' + an + '">' + esc(n.l) +
+        ' <tspan fill="' + TC('fg2') + '" font-family="IBM Plex Mono,monospace" font-size="' + Math.max(5.5, fs - 1) + '">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</tspan></text>';
     }
-    return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="' + (big ? 10 : 11.5) + '" fill="' + (big ? '#ffb27a' : '#e8eaf0') + '" text-anchor="' + an + '"' + (big ? ' font-family="IBM Plex Mono,monospace"' : '') + '>' + esc(n.l) + '</text>' +
-      '<text x="' + x + '" y="' + (cy + 12) + '" font-size="' + (big ? 12.5 : 10) + '" fill="' + (big ? '#fff' : '#a0a8b8') + '"' + (big ? ' font-weight="700"' : '') + ' text-anchor="' + an + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</text>';
+    return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="' + (big ? 10 : 11.5) + '" fill="' + (big ? TC('accText') : TC('fg')) + '" text-anchor="' + an + '"' + (big ? ' font-family="IBM Plex Mono,monospace"' : '') + '>' + esc(n.l) + '</text>' +
+      '<text x="' + x + '" y="' + (cy + 12) + '" font-size="' + (big ? 12.5 : 10) + '" fill="' + (big ? TC('fg') : TC('fg2')) + '"' + (big ? ' font-weight="700"' : '') + ' text-anchor="' + an + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (n.sub ? ' · ' + n.sub : '') + '</text>';
   }
   function bar(n, x) { return '<rect x="' + x + '" y="' + n.y + '" width="' + nw + '" height="' + n.h + '" fill="' + n.c + '"/>' + (n.wall ? '<rect x="' + (x - 1.5) + '" y="' + (n.y - 1.5) + '" width="' + (nw + 3) + '" height="' + (n.h + 3) + '" fill="none" stroke="#fff" stroke-width="1.5"/>' : ''); }
   Lc.forEach(function (n) { s += bar(n, xL) + lbl(n, xL + nw + 6, 'start'); });
@@ -446,7 +450,7 @@ function drawRiver(start, end, evs) {
   // 기준선: 오른쪽 벽(마지막 날 잔고) 높이를 가운데까지 점선으로
   s += '<line x1="' + (xM + nw) + '" x2="' + xR + '" y1="' + eN.y + '" y2="' + eN.y + '" stroke="#fff" stroke-opacity=".3" stroke-dasharray="2 3"/>' +
     '<line x1="' + (xM + nw) + '" x2="' + xR + '" y1="' + (eN.y + eN.h) + '" y2="' + (eN.y + eN.h) + '" stroke="#fff" stroke-opacity=".3" stroke-dasharray="2 3"/>';
-  el.innerHTML = '<svg viewBox="0 -18 ' + W + ' ' + (H + 22) + '"><text x="2" y="-6" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">◀ ' + md(start + 1) + '</text><text x="' + (W - 2) + '" y="-6" text-anchor="end" font-size="9" fill="#556070" font-family="IBM Plex Mono,monospace">' + md(end) + ' ▶</text>' + s + '</svg>';
+  el.innerHTML = '<svg viewBox="0 -18 ' + W + ' ' + (H + 22) + '"><text x="2" y="-6" font-size="9" fill="' + TC('fg3') + '" font-family="IBM Plex Mono,monospace">◀ ' + md(start + 1) + '</text><text x="' + (W - 2) + '" y="-6" text-anchor="end" font-size="9" fill="' + TC('fg3') + '" font-family="IBM Plex Mono,monospace">' + md(end) + ' ▶</text>' + s + '</svg>';
 }
 
 $('rPer').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; setPreset(b.dataset.k); renderRiver(); });
@@ -494,7 +498,7 @@ function drawSankey(ins, outs) {
   ins.forEach(function (r) { var G = inG(r.grp); if (!byName[G.id]) { byName[G.id] = { l: G.l, v: 0, c: G.c }; L.push(byName[G.id]); } byName[G.id].v += r.amt; });
   L.sort(function (a, b) { return b.v - a.v; });
   var tin = sum(ins), tout = sum(outs);
-  if (tout > tin) L.push({ l: '모아둔 돈에서', v: tout - tin, c: '#556070', dash: 1 });
+  if (tout > tin) L.push({ l: '모아둔 돈에서', v: tout - tin, c: TC('fg3'), dash: 1 });
   // 오른쪽: 그룹 + 남은 돈
   var R = [];
   GROUPS.forEach(function (g) { var v = sum(outs.filter(function (r) { return r.grp === g.id; })); if (v) R.push({ id: g.id, l: g.l, v: v, c: g.c }); });
@@ -519,15 +523,15 @@ function drawSankey(ins, outs) {
   oy = my2;
   R.forEach(function (n) { s += flow(xM + nw, oy, n.h, xR, n.y, n.h, n.c, n.dash ? .12 : .3); oy += n.h; });
   var mt = Math.min(my, my2), mb = Math.max(my + mh, my2 + mh2);
-  s += '<rect x="' + xM + '" y="' + mt + '" width="' + nw + '" height="' + (mb - mt) + '" fill="#ff6b00"/>';
+  s += '<rect x="' + xM + '" y="' + mt + '" width="' + nw + '" height="' + (mb - mt) + '" fill="' + TC('viz') + '"/>';
   function lbl(n, x, anchor) {
     var cy = n.y + n.h / 2, two = n.h >= 22 || true;
-    return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="11.5" fill="#e8eaf0" text-anchor="' + anchor + '">' + esc(n.l) + '</text>' +
-      '<text x="' + x + '" y="' + (cy + 11) + '" font-size="10" fill="#a0a8b8" text-anchor="' + anchor + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (tot ? ' · ' + Math.round(n.v / tot * 100) + '%' : '') + '</text>';
+    return '<text x="' + x + '" y="' + (cy - 2) + '" font-size="11.5" fill="' + TC('fg') + '" text-anchor="' + anchor + '">' + esc(n.l) + '</text>' +
+      '<text x="' + x + '" y="' + (cy + 11) + '" font-size="10" fill="' + TC('fg2') + '" text-anchor="' + anchor + '" font-family="IBM Plex Mono,monospace">' + man(n.v) + (tot ? ' · ' + Math.round(n.v / tot * 100) + '%' : '') + '</text>';
   }
   L.forEach(function (n) { s += '<rect x="' + xL + '" y="' + n.y + '" width="' + nw + '" height="' + n.h + '" fill="' + n.c + '"' + (n.dash ? ' fill-opacity=".6"' : '') + '/>' + lbl(n, xL + nw + 5, 'start'); });
   R.forEach(function (n) { s += '<g class="n" data-g="' + n.id + '"><rect x="' + (xR - 120) + '" y="' + (n.y - 2) + '" width="' + (120 + nw) + '" height="' + (n.h + 4) + '" fill="transparent"/><rect x="' + xR + '" y="' + n.y + '" width="' + nw + '" height="' + n.h + '" fill="' + n.c + '"' + (n.dash ? ' fill-opacity=".7"' : '') + (open[n.id] ? ' stroke="#fff" stroke-width="1.5"' : '') + '/>' + lbl(n, xR - 5, 'end') + '</g>'; });
-  s += '<text x="' + (xM + nw / 2) + '" y="' + (mt - 6) + '" font-size="10" fill="#ff6b00" text-anchor="middle" font-family="IBM Plex Mono,monospace">' + man(tin) + '</text>';
+  s += '<text x="' + (xM + nw / 2) + '" y="' + (mt - 6) + '" font-size="10" fill="' + TC('viz') + '" text-anchor="middle" font-family="IBM Plex Mono,monospace">' + man(tin) + '</text>';
   el.innerHTML = '<svg viewBox="0 -14 ' + W + ' ' + (H + 18) + '">' + s + '</svg>';
 }
 $('sk').addEventListener('click', function (e) {
@@ -542,16 +546,16 @@ function drawTimeline(all, dim, full) {
   var mx = 1; Object.keys(byDay).forEach(function (d) { mx = Math.max(mx, byDay[d].i, byDay[d].o); });
   var cut = full ? dim : upto, s = '';
   s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + cy + '" y2="' + cy + '" stroke="#252a38" stroke-width="3"/>';
-  s += '<line x1="' + L + '" x2="' + X(cut) + '" y1="' + cy + '" y2="' + cy + '" stroke="#ff6b00" stroke-width="3"/>';
+  s += '<line x1="' + L + '" x2="' + X(cut) + '" y1="' + cy + '" y2="' + cy + '" stroke="' + TC('viz') + '" stroke-width="3"/>';
   for (var d = 1; d <= dim; d++) {
     var big = d === 1 || d % 5 === 0;
-    if (big) s += '<text x="' + X(d) + '" y="72" text-anchor="middle" font-size="8" fill="' + (d <= cut ? '#a0a8b8' : '#556070') + '" font-family="IBM Plex Mono,monospace">' + d + '</text>';
+    if (big) s += '<text x="' + X(d) + '" y="72" text-anchor="middle" font-size="8" fill="' + (d <= cut ? TC('fg2') : TC('fg3')) + '" font-family="IBM Plex Mono,monospace">' + d + '</text>';
     var b = byDay[d]; if (!b) continue;
     var on = d <= cut;
-    if (b.i) { var h = 4 + 20 * Math.sqrt(b.i / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy - 3 - h) + '" width="5" height="' + h + '" fill="#00c851" opacity="' + (on ? 1 : .3) + '"/>'; }
-    if (b.o) { var h2 = 4 + 20 * Math.sqrt(b.o / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy + 3) + '" width="5" height="' + h2 + '" fill="#ff3d3d" opacity="' + (on ? 1 : .3) + '"/>'; }
+    if (b.i) { var h = 4 + 20 * Math.sqrt(b.i / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy - 3 - h) + '" width="5" height="' + h + '" fill="' + TC('g') + '" opacity="' + (on ? 1 : .3) + '"/>'; }
+    if (b.o) { var h2 = 4 + 20 * Math.sqrt(b.o / mx); s += '<rect x="' + (X(d) - 2.5) + '" y="' + (cy + 3) + '" width="5" height="' + h2 + '" fill="' + TC('r') + '" opacity="' + (on ? 1 : .3) + '"/>'; }
   }
-  if (!full) s += '<line x1="' + X(cut) + '" x2="' + X(cut) + '" y1="4" y2="64" stroke="#ff6b00" stroke-width="1.5"/><circle cx="' + X(cut) + '" cy="' + cy + '" r="5" fill="#ff6b00" stroke="#0f1318" stroke-width="2"/>';
+  if (!full) s += '<line x1="' + X(cut) + '" x2="' + X(cut) + '" y1="4" y2="64" stroke="' + TC('viz') + '" stroke-width="1.5"/><circle cx="' + X(cut) + '" cy="' + cy + '" r="5" fill="' + TC('viz') + '" stroke="' + TC('bg') + '" stroke-width="2"/>';
   $('tlSvg').innerHTML = s;
   $('tlIn').max = dim; $('tlIn').value = cut;
 }
@@ -567,7 +571,7 @@ function renderList(ins, outs) {
       (pv.length ? '지난달 항목을 그대로 가져와서 금액만 고치면 빨라요<br><button class="mini" data-copy="1">지난달 ' + pv.length + '건 가져오기</button>' : '＋ 추가로 수입과 지출을 넣어 보세요') + '</div>';
     return;
   }
-  var blocks = [{ id: 'in', l: '들어온 돈', c: '#00c851', rows: ins }].concat(GROUPS.map(function (g) {
+  var blocks = [{ id: 'in', l: '들어온 돈', c: TC('g'), rows: ins }].concat(GROUPS.map(function (g) {
     return { id: g.id, l: g.l, c: g.c, rows: outs.filter(function (r) { return r.grp === g.id; }) };
   })).filter(function (b) { return b.rows.length; });
   var tin = sum(ins) || 1;
@@ -633,20 +637,20 @@ function renderYear() {
   var pts = [];
   months.forEach(function (x, i) {
     var x0 = L + i * bw + bw * .18, w = bw * .64, y = mid, isCur = x.ym === cur;
-    if (isCur) s += '<rect x="' + (L + i * bw + 1) + '" y="' + T + '" width="' + (bw - 2) + '" height="' + ph + '" fill="rgba(255,107,0,.07)" stroke="#ff6b00" stroke-dasharray="3 3"/>';
+    if (isCur) s += '<rect x="' + (L + i * bw + 1) + '" y="' + T + '" width="' + (bw - 2) + '" height="' + ph + '" fill="' + TC('viz') + '14" stroke="' + TC('viz') + '" stroke-dasharray="3 3"/>';
     inKeys.forEach(function (k) { var a = x.ins[k] || 0; if (!a) return; y -= a * sc; s += '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + a * sc + '" fill="' + cin(k) + '"/>'; });
     y = mid;
     GROUPS.forEach(function (g) { var a = x.outs[g.id] || 0; if (!a) return; s += '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + a * sc + '" fill="' + g.c + '" fill-opacity=".85"/>'; y += a * sc; });
-    s += '<text x="' + (L + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="' + (isCur ? '#ff6b00' : '#556070') + '">' + x.m + '</text>';
+    s += '<text x="' + (L + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="' + (isCur ? TC('viz') : TC('fg3')) + '">' + x.m + '</text>';
     s += '<rect class="mh" data-ym="' + x.ym + '" x="' + (L + i * bw) + '" y="' + T + '" width="' + bw + '" height="' + (H - T) + '" fill="transparent" style="cursor:pointer"/>';
     if (x.n) pts.push([L + i * bw + bw / 2, mid - (x.tin - x.tout) * sc]);
   });
-  if (pts.length > 1) s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#ff6b00" stroke-width="2"/>';
-  s += pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.8" fill="#ff6b00" stroke="#0f1318"/>'; }).join('');
-  s += '<text x="2" y="' + (T + 8) + '" fill="#00c851">수입</text><text x="2" y="' + (H - B - 2) + '" fill="#ff3d3d">지출</text>';
-  $('rv').innerHTML = has.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '"><g font-family="IBM Plex Mono,monospace" font-size="9" fill="#556070">' + s + '</g></svg>' : '<div class="empty">' + year + '년 기록이 아직 없어요</div>';
+  if (pts.length > 1) s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + TC('viz') + '" stroke-width="2"/>';
+  s += pts.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.8" fill="' + TC('viz') + '" stroke="' + TC('bg') + '"/>'; }).join('');
+  s += '<text x="2" y="' + (T + 8) + '" fill="' + TC('g') + '">수입</text><text x="2" y="' + (H - B - 2) + '" fill="' + TC('r') + '">지출</text>';
+  $('rv').innerHTML = has.length ? '<svg viewBox="0 0 ' + W + ' ' + H + '"><g font-family="IBM Plex Mono,monospace" font-size="9" fill="' + TC('fg3') + '">' + s + '</g></svg>' : '<div class="empty">' + year + '년 기록이 아직 없어요</div>';
   $('rvLeg').innerHTML = inKeys.map(function (k) { return '<span><i style="background:' + cin(k) + '"></i>' + esc(k) + '</span>'; }).join('') +
-    GROUPS.map(function (g) { return '<span><i style="background:' + g.c + '"></i>' + g.l + '</span>'; }).join('') + '<span><i style="background:#ff6b00;height:2px;vertical-align:3px"></i>남은 돈</span>';
+    GROUPS.map(function (g) { return '<span><i style="background:' + g.c + '"></i>' + g.l + '</span>'; }).join('') + '<span><i style="background:' + TC('viz') + ';height:2px;vertical-align:3px"></i>남은 돈</span>';
   renderOdd();
 }
 // 연간 막대를 누르면 월별 탭에서 그 달(1일~말일) 흐름도로

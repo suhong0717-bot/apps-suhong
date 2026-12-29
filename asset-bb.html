@@ -312,6 +312,7 @@ body {
 .iv-bar i { position: absolute; left: 0; top: 0; bottom: 0; }
 .add-btn { margin-top: 10px; padding: 8px 12px; border-radius: 4px; }
 </style>
+<script src="theme.js"></script>
 </head>
 <body>
 
@@ -623,7 +624,9 @@ document.addEventListener('click', function() {
 });
 
 const OV_C = { invest: 'var(--invest)', lock: 'var(--lock)', house: 'var(--house)', debt: 'var(--debt)' };
-const OV_HEX = { invest: '#00d4a0', lock: '#fbbf24', house: '#60a5fa', debt: '#ff4d6d' };
+const OV_HEX0 = { invest: '#00d4a0', lock: '#fbbf24', house: '#60a5fa', debt: '#ff4d6d' };
+let OV_HEX = (window.BBT && BBT.cat) || OV_HEX0;
+window.bbThemeRedraw = function () { OV_HEX = (window.BBT && BBT.cat) || OV_HEX0; try { renderAll(); } catch (e) {} };
 function ovArc(cx, cy, r, a0, a1) {
   const p = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
   const [x0, y0] = p(a0), [x1, y1] = p(a1);
