@@ -385,7 +385,10 @@ tr.drag-over { border-top: 2px solid var(--accent); }
 @keyframes flashSell { 0% { background: rgba(239,68,68,.2); } 100% {} }
 
 /* ── Portfolio grid ── */
-.port-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
+.port-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; }
+.port-2col > * { min-width: 0; }
+.port-input-blue { width: 100%; box-sizing: border-box; }
+.port-calc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .port-col-label {
   font-family: var(--mono);
   font-size: 9px;

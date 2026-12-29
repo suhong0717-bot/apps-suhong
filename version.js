@@ -2,10 +2,11 @@
    - VERSION: 모든 페이지 우상단 버튼에 표시되는 숫자 (변경이 생길 때마다 올림)
    - LOG: 페이지별 업데이트 내역 (실제로 바뀐 페이지에만 줄 추가, 최신이 맨 위) */
 (function () {
-  var VERSION = 'v11.01';
+  var VERSION = 'v11.02';
 
   var LOG = {
     index: [
+      ['v11.02', '버전 팝업이 화면 밖으로 넘치던 것 수정'],
       ['v11.01', '밝은 테마 보조 바탕을 무채색으로 (표 줄무늬가 덜 초록)'],
       ['v11.00', 'v11 테마: 어두운(Revolut 풍) · 밝은(Wise 풍) · 폰 설정 따라감, 상단 버튼으로 전환'],
       ['v10.97', '앱 카드 빨간 숫자 배지 (속슬 입력 대기 · 토스 대기 · 월간 체크 · 팔로우 차이 · 손절/목표가) + 홈 아이콘 숫자 + 백업 7일 경고'],
@@ -28,6 +29,7 @@
       ['v08.07', '초기 출시']
     ],
     follow: [
+      ['v11.02', '포트폴리오 요약 오른쪽 칸이 화면 밖으로 넘치던 것 수정'],
       ['v11.01', 'v11 테마 적용 (어두운 · 밝은 · 폰 설정 따라감)'],
       ['v10.96', '포트폴리오 요약에 계좌 잔고(평가금액+예수금) · 예수금(원화+달러) 줄 추가'],
       ['v10.92', '현재가를 잔고와 같이 받아 평가금액 계산 (주식 모니터링 시세에 의존 안 함)'],
@@ -178,11 +180,14 @@
 
     var rows = (LOG[page] || []).slice(0, 3); // 최근 3개까지만 표시
     while (popup.children.length > 1) popup.removeChild(popup.lastElementChild); // 제목만 남김
+    // 화면 밖으로 넘치지 않게: 폭은 화면 안쪽까지만, 긴 줄은 줄바꿈
+    popup.style.maxWidth = 'min(320px, calc(100vw - 24px))';
+    popup.style.boxSizing = 'border-box';
     var bare = parseFloat(getComputedStyle(popup).paddingLeft) === 0; // 안쪽 여백 없는 팝업 보정
     if (bare) popup.style.paddingBottom = '8px';
     rows.forEach(function (r, i) {
       var d = document.createElement('div');
-      d.style.cssText = "font:10px/1.9 'IBM Plex Mono',monospace;white-space:nowrap;" + (i ? 'opacity:.55;' : '');
+      d.style.cssText = "font:11px/1.6 'IBM Plex Mono',monospace;white-space:normal;word-break:keep-all;padding:2px 0;" + (i ? 'opacity:.55;' : '');
       var b = document.createElement('b');
       b.textContent = r[0];
       if (!i) b.style.color = (window.BBT ? BBT.accText : '#ff6b00');
