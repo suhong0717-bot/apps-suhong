@@ -387,6 +387,8 @@ tr.drag-over { border-top: 2px solid var(--accent); }
 /* ── Portfolio grid ── */
 .port-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 14px; }
 .port-2col > * { min-width: 0; }
+/* 미주은 수량: 읽기 전용 (거래 입력 카드에서만 바꿈) */
+.qty-synced.qty-expert { color: var(--amber) !important; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--amber) 60%, transparent); }
 /* 현금 · 예수금: 하늘색 굵게 (밝은 테마에서는 진한 하늘색) */
 .port-calc.port-sky { color: #4fc3f7 !important; font-weight: 700; }
 [data-theme="light"] .port-calc.port-sky { color: #0284c7 !important; }
@@ -657,9 +659,9 @@ tr.drag-over { border-top: 2px solid var(--accent); }
         <span class="bb-card-header-tag">SUMMARY</span>
         <span class="bb-card-header-title">포트폴리오 요약 — 내 팔로우 (÷<span id="port-ratio-display">20</span>)</span>
       </div>
-      <span class="bb-card-chevron" id="portChevron">▼</span>
+      <span class="bb-card-chevron" id="portChevron">▲</span>
     </div>
-    <div class="bb-card-body" id="portBody" style="display:none;">
+    <div class="bb-card-body" id="portBody">
       <div class="port-2col">
         <div class="port-col-label">미주은</div>
         <div class="port-col-label">비율 반영</div>
@@ -833,7 +835,7 @@ function toggleTrade() {
 function togglePort() {
   const body = document.getElementById('portBody');
   const chevron = document.getElementById('portChevron');
-  const isHidden = body.style.display === 'none';
+  const isHidden = getComputedStyle(body).display === 'none';
   body.style.display = isHidden ? 'block' : 'none';
   chevron.textContent = isHidden ? '▲' : '▼';
 }
@@ -1024,7 +1026,7 @@ function renderTable() {
         ontouchend="cancelLongPress()"
         ontouchmove="cancelLongPress()"
       >${s.name}<span class="code-tag" onclick="event.stopPropagation();editCode(${s.id})">${s.code || '티커 없음'}${s._eval ? ' · ' + nhMan(s._eval) : ''}</span></td>
-      <td class="expert-qty"><input class="inline-input" type="number" value="${s.expertQty}" onchange="updateExpert(${s.id}, this.value)" style="color:#d4a853;"></td>
+      <td class="expert-qty"><span class="qty-synced qty-expert" style="display:inline-block;min-width:40px;text-align:center;font-family:var(--mono);padding:4px 0">${s.expertQty}</span></td>
       <td style="white-space:nowrap;">${s.code
         ? `<span class="qty-synced" style="display:inline-block;min-width:40px;text-align:center;font-family:var(--mono);color:var(--green);padding:4px 0">${s.myQty}</span>` /* 나무 계좌 수량 (자동) */
         : `<input class="inline-input" type="number" value="${s.myQty}" onchange="updateMyQty(${s.id}, this.value)" style="color:var(--green);width:40px;text-align:center;">`}
