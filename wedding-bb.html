@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<script src="theme.js"></script>
 <style>html,body{margin:0}*,*::before,*::after{box-sizing:border-box}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>AI Tools</title>
 <title>축의금 장부</title>
@@ -485,7 +486,7 @@ td {
 }
 tr:last-child td { border-bottom: none; }
 tr.row-stripe { background: var(--bg3); }
-tbody tr:hover td { background: rgba(255,107,0,0.06); }
+tbody tr:hover td { background: color-mix(in srgb,var(--accent) 6%,transparent); }
 
 .td-no { text-align: center; color: var(--fg3); font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; font-size: 11px; }
 .td-name { text-align: left; font-weight: 500; color: var(--fg); }
@@ -511,21 +512,21 @@ tbody tr:hover td { background: rgba(255,107,0,0.06); }
 /* ── 상단바 통일 (자산 관리 포맷 기준) ── */
 .bb-topbar { border-bottom-width: 3px; padding: 0 12px; }
 .bb-home-btn {
-  background: rgba(255,107,0,0.08); border: 1px solid rgba(255,107,0,0.3); color: var(--accent);
+  background: color-mix(in srgb,var(--accent) 8%,transparent); border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent); color: var(--accent);
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; padding: 4px 12px;
   border-radius: 20px; letter-spacing: .04em; text-transform: none; gap: 6px;
 }
 .bb-home-btn::before { content: none; }
-.bb-home-btn:hover { background: rgba(255,107,0,0.15); color: var(--accent); border-color: rgba(255,107,0,0.3); }
+.bb-home-btn:hover { background: color-mix(in srgb,var(--accent) 15%,transparent); color: var(--accent); border-color: color-mix(in srgb,var(--accent) 30%,transparent); }
 .bb-ver-btn, .bb-ver-btn:hover {
-  background: var(--bg3); border: 1px solid rgba(255,107,0,0.3); color: var(--accent);
+  background: var(--bg3); border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent); color: var(--accent);
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; padding: 4px 12px;
   border-radius: 20px; letter-spacing: 0;
 }
 
 /* ── 상단바 가운데 제목 (팔로우 트래커 포맷) ── */
 .topbar-title {
-  font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: #ff6b00;
+  font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; color: var(--accent);
   letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
   position: absolute; left: 50%; transform: translateX(-50%);
 }

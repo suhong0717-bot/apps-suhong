@@ -18,7 +18,7 @@
     },
     light: { // Wise 풍: 세이지 바탕 · 연두 · 둥근 20px
       name: 'Wise', dark: 0,
-      bg: '#e8ebe6', s: '#ffffff', s2: '#e2f6d5', b: '#d6dad3',
+      bg: '#e8ebe6', s: '#ffffff', s2: '#f0f2ee', b: '#d6dad3',
       fg: '#0e0f0c', fg2: '#454745', fg3: '#868685',
       acc: '#9fe870', accText: '#163300', onAcc: '#163300', viz: '#3c9a1f',
       g: '#2ead4b', r: '#d03238', radius: 20,
@@ -35,7 +35,7 @@
     var shadow = L ? 'box-shadow:0 1px 2px rgba(14,15,12,.05),0 2px 8px rgba(14,15,12,.04);' : '';
     return ':root{' +
       // 공통 이름 (메인 · 부부 자금 · 대부분 앱)
-      '--bg:' + t.bg + ';--bg2:' + t.s + ';--bg3:' + t.s2 + ';--border:' + t.b + ';--fg:' + t.fg + ';--fg2:' + t.fg2 + ';--fg3:' + t.fg3 + ';' +
+      '--bg:' + t.bg + ';--bg2:' + t.s + ';--bg3:' + t.s2 + ';--border:' + t.b + ';--border2:' + t.b + ';--accent2:' + t.accText + ';--viz:' + t.viz + ';--on-accent:' + t.onAcc + ';--acc-fill:' + t.acc + ';--mint:' + t.g + ';--pink:' + (L ? '#d6407f' : '#ff80ab') + ';--up:' + (L ? '#e0312f' : '#ff4d4f') + ';--down:' + (L ? '#2563eb' : '#4d8dff') + ';--fg:' + t.fg + ';--fg2:' + t.fg2 + ';--fg3:' + t.fg3 + ';' +
       '--accent:' + t.accText + ';--green:' + t.g + ';--red:' + t.r + ';--blue:' + c.house + ';--amber:' + c.lock + ';' +
       // 자산관리 이름
       '--surface:' + t.s + ';--surface2:' + t.s2 + ';--text:' + t.fg + ';--muted:' + t.fg3 + ';--total:' + t.accText + ';' +
@@ -126,4 +126,6 @@
   window.addEventListener('storage', function (e) { if (e.key === KEY) { apply(); if (window.bbThemeRedraw) window.bbThemeRedraw(); updBtn(); } });
   window.addEventListener('pageshow', function (e) { if (e.persisted) { apply(); if (window.bbThemeRedraw) window.bbThemeRedraw(); updBtn(); } });
   window.bbTheme = { mode: mode, set: setMode, themes: THEMES };
+  // 캔버스처럼 CSS 변수를 못 쓰는 곳에서 쓰는 실제 색값
+  window.TC = function (k) { return (window.BBT || THEMES.dark)[k]; };
 })();

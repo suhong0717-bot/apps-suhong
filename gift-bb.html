@@ -20,16 +20,16 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 
 /* ── Topbar ── */
 .bb-topbar{position:fixed;top:0;left:0;right:0;height:44px;background:var(--bg2);border-bottom:3px solid var(--accent);display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:9999}
-.bb-home-btn{display:inline-flex;align-items:center;background:rgba(255,107,0,.08);border:1px solid rgba(255,107,0,.3);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:4px 12px;border-radius:20px;letter-spacing:.04em;text-decoration:none}
+.bb-home-btn{display:inline-flex;align-items:center;background:color-mix(in srgb,var(--accent) 8%,transparent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:4px 12px;border-radius:20px;letter-spacing:.04em;text-decoration:none}
 .topbar-title{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.12em;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%)}
-.bb-ver-btn{background:var(--bg3);border:1px solid rgba(255,107,0,.3);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;padding:4px 12px;border-radius:20px;cursor:pointer}
+.bb-ver-btn{background:var(--bg3);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);color:var(--accent);font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;padding:4px 12px;border-radius:20px;cursor:pointer}
 .bb-popup{display:none;position:absolute;right:0;top:38px;background:var(--bg2);border:1px solid var(--border);border-top:2px solid var(--accent);width:240px;z-index:10000;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .bb-popup-title{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--accent);letter-spacing:.08em;padding:8px 12px 6px;border-bottom:1px solid var(--border)}
 
 .wrap{padding:12px 12px 0;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
 .card{background:var(--bg2);border:1px solid var(--border)}
 .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
-.tag{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;color:var(--accent);border:1px solid rgba(255,107,0,.4);background:rgba(255,107,0,.08);padding:2px 7px;letter-spacing:.08em}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent);padding:2px 7px;letter-spacing:.08em}
 .hd b{font-size:13px;font-weight:600}
 .hd .r{margin-left:auto;font-size:10px;color:var(--fg3);font-family:'IBM Plex Mono',monospace}
 .lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--fg3);letter-spacing:.06em}
@@ -78,7 +78,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .pills{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .pill{font-size:10px;padding:1px 6px;border:1px solid var(--border);color:var(--fg2);background:none;font-family:'IBM Plex Sans KR',sans-serif;cursor:pointer}
 .pill.plan{color:var(--fg3);border-style:dashed;cursor:default}
-.pill.need{color:var(--accent);border-color:rgba(255,107,0,.5)}
+.pill.need{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
 .pill.ok{color:var(--green);border-color:rgba(0,200,81,.4)}
 .pill.kind{cursor:default;color:var(--fg3)}
 .dd{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent)}
@@ -98,7 +98,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .fld input:focus{outline:none;border-color:var(--accent)}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
 .opts button{background:var(--bg);border:1px solid var(--border);color:var(--fg2);font-size:12px;padding:6px 10px;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
-.opts button.on{border-color:var(--accent);color:var(--accent);background:rgba(255,107,0,.08)}
+.opts button.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .seg button{background:var(--bg);border:1px solid var(--border);color:var(--fg3);font-size:13px;padding:8px 0;cursor:pointer;font-family:'IBM Plex Sans KR',sans-serif}
 .seg button.on{color:var(--fg);border-color:var(--mint);background:rgba(61,214,176,.08)}
@@ -109,6 +109,7 @@ body{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;color:var(--fg);mi
 .btn.del{flex:none;color:var(--red);border-color:rgba(255,61,61,.4);background:none;padding:11px 14px}
 .err{color:var(--red);font-size:11px;min-height:14px}
 </style>
+<script src="theme.js"></script>
 </head>
 <body>
 
@@ -307,18 +308,18 @@ function drawChart() {
   function Y(v) { return T + (1 - v / ymax) * (H - T - B); }
   var g = '';
   for (var v = 0; v <= ymax; v += (ymax > 6000 * MAN ? 2000 : 1000) * MAN) {
-    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#252a38"/>' +
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--border)"/>' +
       '<text x="' + (L - 4) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + (v / MAN >= 1000 ? (v / MAN / 1000) + '천' : 0) + '</text>';
   }
   for (var a = 0; a <= lastAge; a += 10) g += '<text x="' + X(a) + '" y="' + (H - 6) + '" text-anchor="middle">' + a + '세</text>';
   var ta = Math.max(0, (new Date(today()) - new Date(BIRTH)) / (365.25 * 864e5));
-  g += '<line x1="' + X(ta) + '" x2="' + X(ta) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#ff6b00" stroke-dasharray="2 3"/>' +
-    '<text x="' + (X(ta) + 3) + '" y="' + (T + 8) + '" fill="#ff6b00">오늘</text>';
+  g += '<line x1="' + X(ta) + '" x2="' + X(ta) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--accent)" stroke-dasharray="2 3"/>' +
+    '<text x="' + (X(ta) + 3) + '" y="' + (T + 8) + '" fill="var(--accent)">오늘</text>';
   function line(key, color, dash, w) {
     return '<polyline fill="none" stroke="' + color + '" stroke-width="' + w + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') +
       ' points="' + pts.map(function (q) { return X(q.a).toFixed(1) + ',' + Y(q[key]).toFixed(1); }).join(' ') + '"/>';
   }
-  document.getElementById('chart').innerHTML = '<g font-family="IBM Plex Mono,monospace" font-size="9" fill="#556070">' + g + '</g>' +
+  document.getElementById('chart').innerHTML = '<g font-family="IBM Plex Mono,monospace" font-size="9" fill="var(--fg3)">' + g + '</g>' +
     line('l', '#d4a853', '4 3', 1.5) + line('p', '#58a6ff', '3 3', 1.5) + line('d', '#3dd6b0', '', 2.2);
 }
 

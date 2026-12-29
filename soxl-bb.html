@@ -146,9 +146,9 @@ body {
   padding: 2px 6px;
   border-radius: 1px;
   text-transform: uppercase;
-  background: rgba(255,107,0,.12);
+  background: color-mix(in srgb,var(--accent) 12%,transparent);
   color: var(--accent);
-  border: 1px solid rgba(255,107,0,.3);
+  border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent);
 }
 .bb-card-title {
   font-family: var(--mono);
@@ -380,14 +380,14 @@ body {
   font-weight: 700;
   padding: 8px 20px;
   border: 1px solid var(--accent);
-  background: rgba(255,107,0,.12);
+  background: color-mix(in srgb,var(--accent) 12%,transparent);
   color: var(--accent);
   cursor: pointer;
   letter-spacing: .08em;
   transition: background .15s;
   width: 100%;
 }
-.bb-btn-primary:hover { background: rgba(255,107,0,.2); }
+.bb-btn-primary:hover { background: color-mix(in srgb,var(--accent) 20%,transparent); }
 .bb-btn-danger {
   font-family: var(--mono);
   font-size: 10px;
@@ -488,7 +488,7 @@ td:first-child { text-align: left; color: var(--fg); }
 
 .sx-range-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 .sx-range-btn { background: var(--bg2); border: 1px solid var(--border); color: var(--fg2); font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 9px 0; cursor: pointer; letter-spacing: .04em; -webkit-tap-highlight-color: transparent; }
-.sx-range-btn.on { border-color: var(--accent); color: var(--accent); background: rgba(255,107,0,.08); }
+.sx-range-btn.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb,var(--accent) 8%,transparent); }
 
 /* ── Status messages ── */
 .form-error { color: var(--red); font-family: var(--mono); font-size: 11px; margin-bottom: 6px; }
@@ -498,14 +498,14 @@ td:first-child { text-align: left; color: var(--fg); }
 /* ── 상단바 통일 (자산 관리 포맷 기준) ── */
 .topbar { border-bottom-width: 3px; padding: 0 12px; }
 .topbar-back {
-  background: rgba(255,107,0,0.08); border: 1px solid rgba(255,107,0,0.3); color: var(--accent);
+  background: color-mix(in srgb,var(--accent) 8%,transparent); border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent); color: var(--accent);
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; padding: 4px 12px;
   border-radius: 20px; letter-spacing: .04em; text-transform: none; gap: 6px;
 }
 .topbar-back::before { content: none; }
-.topbar-back:hover { background: rgba(255,107,0,0.15); color: var(--accent); border-color: rgba(255,107,0,0.3); }
+.topbar-back:hover { background: color-mix(in srgb,var(--accent) 15%,transparent); color: var(--accent); border-color: color-mix(in srgb,var(--accent) 30%,transparent); }
 .ver-btn, .ver-btn:hover {
-  background: var(--bg3); border: 1px solid rgba(255,107,0,0.3); color: var(--accent);
+  background: var(--bg3); border: 1px solid color-mix(in srgb,var(--accent) 30%,transparent); color: var(--accent);
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; padding: 4px 12px;
   border-radius: 20px; letter-spacing: 0;
 }
@@ -517,10 +517,11 @@ canvas { touch-action: pan-y; }
 .sx-pd .d{font-size:12px;color:var(--fg);min-width:72px}
 .sx-pd .c{font-size:13px;font-weight:700;color:var(--fg);flex:1}
 .sx-pd button{font-family:var(--mono);font-size:11px;padding:5px 9px;cursor:pointer;background:none;border:1px solid var(--border);color:var(--fg3)}
-.sx-pd button.go{border-color:#ff6b00;color:#ff6b00;background:rgba(255,107,0,.08)}
+.sx-pd button.go{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .sx-pd.wait{opacity:.45}
 .sx-pd.wait .w{font-size:10px;color:var(--fg3)}
 </style>
+<script src="theme.js"></script>
 </head>
 <body>
 
@@ -1151,14 +1152,14 @@ function sxRedraw(canvasId) {
   ctx.clearRect(0, 0, cssWidth, cssHeight);
 
   // Dark chart background
-  ctx.fillStyle = '#141720';
+  ctx.fillStyle = TC('s');
   ctx.fillRect(padL, padT, plotW, plotH);
 
   // Subtle border
-  ctx.strokeStyle = '#2a2d38'; ctx.lineWidth = 1;
+  ctx.strokeStyle = TC('b'); ctx.lineWidth = 1;
   ctx.strokeRect(padL, padT, plotW, plotH);
 
-  ctx.fillStyle = '#556070'; ctx.font = '9px "IBM Plex Mono", monospace';
+  ctx.fillStyle = TC('fg3'); ctx.font = '9px "IBM Plex Mono", monospace';
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const lTicks = [];
   for (let v = lMin; v <= lMax + lStep * 0.001; v = Math.round((v + lStep) * 1e6) / 1e6) {
@@ -1169,27 +1170,27 @@ function sxRedraw(canvasId) {
   lTicksUse.forEach(v => {
     const y = yPosLeft(v);
     if (y < padT - 2 || y > padT + plotH + 2) return;
-    ctx.strokeStyle = '#1e2230'; ctx.lineWidth = 1;
+    ctx.strokeStyle = TC('b'); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
-    ctx.fillStyle = '#556070';
+    ctx.fillStyle = TC('fg3');
     ctx.fillText(sxNiceNum(v), padL - 6, y);
   });
 
   if (opts && opts.zeroLine && lMin < 0 && lMax > 0) {
     const zy = yPosLeft(0);
-    ctx.strokeStyle = 'rgba(255,107,0,0.4)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = TC('viz') + '66'; ctx.lineWidth = 1;
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(padL, zy); ctx.lineTo(padL + plotW, zy); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#ff6b00'; ctx.font = 'bold 9px "IBM Plex Mono", monospace';
+    ctx.fillStyle = TC('viz'); ctx.font = 'bold 9px "IBM Plex Mono", monospace';
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     ctx.fillText('0', padL - 6, zy);
-    ctx.fillStyle = '#556070'; ctx.font = '9px "IBM Plex Mono", monospace';
+    ctx.fillStyle = TC('fg3'); ctx.font = '9px "IBM Plex Mono", monospace';
   }
 
   if (hasRight) {
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#556070';
+    ctx.fillStyle = TC('fg3');
     const rTicks = [];
     for (let v = rMin; v <= rMax + rStep * 0.001; v = Math.round((v + rStep) * 1e6) / 1e6) {
       rTicks.push(v);
@@ -1202,14 +1203,14 @@ function sxRedraw(canvasId) {
     });
   }
 
-  ctx.fillStyle = '#556070';
+  ctx.fillStyle = TC('fg3');
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const step = Math.max(1, Math.ceil(labels.length / 6));
   labels.forEach((lab, i) => { if (i % step === 0 || i === labels.length - 1) ctx.fillText(lab, xPos(i), padT + plotH + 6); });
 
   if (activeIdx !== null && activeIdx !== undefined) {
     const cx = xPos(activeIdx);
-    ctx.strokeStyle = 'rgba(255,107,0,0.5)'; ctx.lineWidth = 1;
+    ctx.strokeStyle = TC('viz') + '7f'; ctx.lineWidth = 1;
     ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH); ctx.stroke();
     ctx.setLineDash([]);
@@ -1236,7 +1237,7 @@ function sxRedraw(canvasId) {
       ctx.beginPath(); ctx.arc(x, y, isActive ? 5.5 : 3, 0, Math.PI * 2); ctx.fill();
       if (isActive) {
         ctx.save();
-        ctx.strokeStyle = '#0f1318'; ctx.lineWidth = 2;
+        ctx.strokeStyle = TC('bg'); ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
@@ -1252,11 +1253,11 @@ function sxShowTooltip(canvasId, idx) {
   if (!tip) {
     tip = document.createElement('div');
     tip.id = tipId;
-    tip.style.cssText = 'position:absolute;background:#141720;border:1px solid #2a2d38;border-top:2px solid #ff6b00;padding:8px 12px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:#d0d8e8;pointer-events:none;z-index:50;white-space:nowrap;display:none;';
+    tip.style.cssText = 'position:absolute;background:var(--bg2);border:1px solid var(--border);border-top:2px solid var(--accent);padding:8px 12px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--fg);pointer-events:none;z-index:50;white-space:nowrap;display:none;';
     canvas.parentElement.appendChild(tip);
   }
   const label = info.labels[idx];
-  let html = `<div style="font-weight:700;color:#ff6b00;margin-bottom:4px;">${label}</div>`;
+  let html = `<div style="font-weight:700;color:var(--accent);margin-bottom:4px;">${label}</div>`;
   info.series.forEach(s => {
     const v = s.data[idx];
     const vStr = (v === null || v === undefined || isNaN(v)) ? '-' : (Number.isInteger(v) ? v : v.toFixed(2));
@@ -1273,6 +1274,9 @@ function sxShowTooltip(canvasId, idx) {
   tip.style.display = 'block';
 }
 
+window.bbThemeRedraw = function () { try { renderSoxl(); } catch (e) {} };
+// 차트 선 색: 밝은 테마에서는 흰 바탕에서 보이게 진하게
+function sxC(dark, light) { return (window.BBT && !BBT.dark) ? light : dark; }
 function renderSoxl() {
   const fullRows = sxBuildChartRows(sxA, sxB);
   sxFullRows = fullRows;
@@ -1305,9 +1309,9 @@ function renderSoxl() {
 
   // Bloomberg chart colors: blue for A, pink for B, amber/orange for close
   sxDrawChart('sx-chart-balance', 'sx-legend-balance', labels, [
-    { label: 'A계좌 잔고', data: rows.map(r => r.aBalance), color: '#58a6ff', axis: 'left' },
-    { label: 'B계좌 잔고', data: rows.map(r => r.bBalance), color: '#ff80ab', axis: 'left' },
-    { label: '종가', data: rows.map(r => r.close), color: '#ffd84d', axis: 'right', dashed: true },
+    { label: 'A계좌 잔고', data: rows.map(r => r.aBalance), color: sxC('#58a6ff', '#2563eb'), axis: 'left' },
+    { label: 'B계좌 잔고', data: rows.map(r => r.bBalance), color: sxC('#ff80ab', '#d6407f'), axis: 'left' },
+    { label: '종가', data: rows.map(r => r.close), color: sxC('#ffd84d', '#b88a00'), axis: 'right', dashed: true },
   ], { leftMin: 0 });
 
   const diffData = rows.map(r => (r.aTotal !== null && r.aTotal !== undefined && r.bTotal !== null && r.bTotal !== undefined)
@@ -1315,14 +1319,14 @@ function renderSoxl() {
     : null);
 
   sxDrawChart('sx-chart-pnl', 'sx-legend-pnl', labels, [
-    { label: 'A계좌', data: rows.map(r => r.aTotal), color: '#58a6ff', axis: 'left' },
-    { label: 'B계좌', data: rows.map(r => r.bTotal), color: '#ff80ab', axis: 'left' },
-    { label: '종가', data: rows.map(r => r.close), color: '#ffd84d', axis: 'right', dashed: true },
+    { label: 'A계좌', data: rows.map(r => r.aTotal), color: sxC('#58a6ff', '#2563eb'), axis: 'left' },
+    { label: 'B계좌', data: rows.map(r => r.bTotal), color: sxC('#ff80ab', '#d6407f'), axis: 'left' },
+    { label: '종가', data: rows.map(r => r.close), color: sxC('#ffd84d', '#b88a00'), axis: 'right', dashed: true },
   ]);
 
   sxDrawChart('sx-chart-diff', 'sx-legend-diff', labels, [
-    { label: 'A-B 차이', data: diffData, color: '#a78bfa', axis: 'left' },
-    { label: '종가', data: rows.map(r => r.close), color: '#ffd84d', axis: 'right', dashed: true },
+    { label: 'A-B 차이', data: diffData, color: sxC('#a78bfa', '#7c3aed'), axis: 'left' },
+    { label: '종가', data: rows.map(r => r.close), color: sxC('#ffd84d', '#b88a00'), axis: 'right', dashed: true },
   ], { zeroLine: true });
 
   sxUpdateRangeUI();
